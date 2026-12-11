@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Ascend 升级",
+    "slug": "ascend-levelup",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "backgroundColor": "#070a15",
+    "plugins": [
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "de7fb33f-b144-4bcf-8023-813d23df70a6"
+      }
+    },
+    "owner": "alstonlew",
+    "updates": {
+      "url": "https://u.expo.dev/de7fb33f-b144-4bcf-8023-813d23df70a6"
+    },
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    }
+  }
+}
