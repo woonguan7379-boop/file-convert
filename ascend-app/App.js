@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import {
-  View, Text, Image, ScrollView, Pressable, TextInput, Modal, AppState, StyleSheet, Animated, Easing, Dimensions,
+  View, Text, Image, ScrollView, Pressable, TextInput, Modal, AppState, StyleSheet, Animated, Easing, Dimensions, Share,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -23,8 +23,13 @@ import {
   emergencyTask, workoutPlan, stepGoal, focusGoal, screenLimit, questDesc, SECONDS_PER_REP, REST_SECONDS,
   EMERGENCY_XP, EMERGENCY_MISS, EMERGENCY_WINDOW_MIN, SCREEN_REPORT_HOUR, CUSTOM_MAX_XP,
   settleBosses, weekOf, bossIndex, weekDamage, BOSS_HP, BOSS_WIN_XP, BOSS_LOSE_XP, unlockedEpisodes, setName,
+  setTeam, ensureUid, claimGuildReward,
 } from './logic';
 import { EPISODES, CAST, heroLine, BOSSES } from './story';
+import {
+  isConfigured, client as guildClient, memberSnapshot, guildView, guildBossIndex, createGuild, joinGuild,
+  makeUid, normCode, CODE_LEN, GUILD_WIN_XP,
+} from './guild';
 
 const KEY = 'ascend.v1';
 const C = {
@@ -555,6 +560,158 @@ function NameModal({ onDone }) {
   );
 }
 
+/* ---------- TEAM / GUILD ---------- */
+const guildApi = isConfigured() ? guildClient() : null;
+function GuildPanel({ S, getState, commit, onPopup, onLevel }) {
+  const [mode, setMode] = useState(null); // null | create | join
+  const [txt, setTxt] = useState('');
+  const [members, setMembers] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [leaveArmed, setLeaveArmed] = useState(false);
+  const team = S.team;
+  const t = today();
+  const snap = memberSnapshot(S, t, 0);
+  const snapKey = JSON.stringify(snap);
+  const getRef = useRef(getState); getRef.current = getState;
+
+  const refresh = useCallback(async () => {
+    const cur = getRef.current(); if (!guildApi || !cur.team) return;
+    try {
+      await guildApi.putMember(cur.team.code, cur.uid, memberSnapshot(cur, today()));
+      setMembers(await guildApi.listMembers(cur.team.code)); setErr('');
+    } catch (e) { setErr(e.message || '同步失败'); }
+  }, []);
+
+  // push my progress shortly after it changes; refresh when the app comes back
+  useEffect(() => {
+    if (!team) return;
+    const id = setTimeout(refresh, 1500);
+    return () => clearTimeout(id);
+  }, [team && team.code, snapKey, refresh]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refresh(); });
+    return () => sub.remove();
+  }, [refresh]);
+
+  if (!guildApi) {
+    return (
+      <Win title="【公会】" tag="GUILD · OFFLINE" color={C.gold} delay={100}>
+        <Text style={st.small}>组队功能还没开通（服务器尚未设定）。</Text>
+      </Win>
+    );
+  }
+
+  async function go() {
+    const cur0 = ensureUid(getState(), makeUid); if (cur0 !== getState()) commit(cur0);
+    const cur = getState();
+    setBusy(true); setErr('');
+    try {
+      const snapNow = memberSnapshot(cur, today());
+      const g = mode === 'create' ? await createGuild(guildApi, txt.trim() || `${cur.name || '玩家'}的公会`, cur.uid, snapNow)
+        : await joinGuild(guildApi, txt, cur.uid, snapNow);
+      commit(setTeam(getState(), g)); setMode(null); setTxt(''); tap('success');
+      setMembers(await guildApi.listMembers(g.code));
+      onPopup({ kind: 'system', title: '【公会】', tag: mode === 'create' ? 'GUILD CREATED' : 'GUILD JOINED', big: g.code,
+        text: mode === 'create' ? `公会「${g.name}」成立。把公会码 ${g.code} 发给朋友，他们在 App 里输入就能加入。` : `你加入了「${g.name}」。一起讨伐公会 BOSS 吧。` });
+    } catch (e) { tap('error'); setErr(e.message || '失败'); }
+    setBusy(false);
+  }
+  async function leave() {
+    if (!leaveArmed) { setLeaveArmed(true); return; }
+    const cur = getState(); setBusy(true);
+    try { await guildApi.removeMember(cur.team.code, cur.uid); } catch (e) { /* leave locally anyway */ }
+    commit(setTeam(getState(), null)); setMembers(null); setLeaveArmed(false); setBusy(false);
+  }
+
+  if (!team) {
+    return (
+      <Win title="【公会】" tag="GUILD · PARTY" color={C.gold} delay={100}>
+        <Text style={st.small}>和朋友组队：互相看到等级、形态、今天完成几项，一起打公会 BOSS。照片和短视频分钟数不会上传。</Text>
+        {mode ? (
+          <View style={{ marginTop: 12, gap: 10 }}>
+            <TextInput value={txt} onChangeText={(v) => setTxt(mode === 'join' ? normCode(v) : v)} maxLength={mode === 'join' ? CODE_LEN : 16}
+              autoCapitalize={mode === 'join' ? 'characters' : 'none'} autoCorrect={false}
+              placeholder={mode === 'join' ? '输入 6 位公会码' : '公会名字（可留空）'} placeholderTextColor={C.dim}
+              style={[st.input, mode === 'join' && { textAlign: 'center', fontSize: 22, letterSpacing: 6, fontFamily: ORB7 }]} />
+            <View style={st.rowWrap}>
+              <Btn small color={C.gold} label={busy ? '连线中…' : mode === 'join' ? '加入' : '建立'} onPress={() => { if (!busy) go(); }} />
+              <Btn small ghost color={C.dim} label="取消" onPress={() => { setMode(null); setErr(''); setTxt(''); }} />
+            </View>
+          </View>
+        ) : (
+          <View style={[st.rowWrap, { marginTop: 12 }]}>
+            <Btn small color={C.gold} label="建立公会" onPress={() => setMode('create')} />
+            <Btn small ghost color={C.gold} label="用公会码加入" onPress={() => setMode('join')} />
+          </View>
+        )}
+        {!!err && <Text style={[st.small, { color: C.bad, marginTop: 8 }]}>{err}</Text>}
+      </Win>
+    );
+  }
+
+  const v = guildView(members || [], t);
+  const gb = BOSSES[guildBossIndex(v.wk, BOSSES.length)];
+  const claimed = (team.claimed || {})[v.wk];
+  const myDmg = snap.wkDmg;
+  return (
+    <Win title={`【公会】${team.name}`} tag={`GUILD · ${team.code}`} color={C.gold} delay={100}
+      right={<Text style={[st.prog, { color: C.gold }]}>{members ? v.list.length : '…'}</Text>}>
+      <Pressable onPress={() => Share.share({ message: `来 Ascend 升级 跟我组队！公会码：${team.code}` }).catch(() => {})}>
+        <Text style={st.small}>公会码 <Text style={{ color: C.gold, fontFamily: ORB7, letterSpacing: 3 }}>{team.code}</Text>　点这里分享给朋友</Text>
+      </Pressable>
+
+      <View style={[st.bossRow, { marginTop: 12 }]}>
+        <View style={[st.bossImgWrap, { width: 64, height: 64 }]}><Image source={BOSS_IMG[gb.key]} style={st.formImg} resizeMode="cover" /></View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[st.qn, { color: C.gold }]}>公会 BOSS · {gb.name}</Text>
+          <Text style={st.small}>全员本周（周一到周日）的攻击加总。你贡献了 {myDmg} 次攻击。</Text>
+        </View>
+      </View>
+      <View style={[st.between, { marginTop: 8, marginBottom: 6 }]}>
+        <Text style={[st.xpLabel, { color: C.gold }]}>GUILD BOSS HP</Text>
+        <Text style={st.xpNum}>{members ? `${v.left} / ${v.hp}` : '…'}</Text>
+      </View>
+      <Bar pct={members ? v.left / v.hp : 1} colors={['#7a5a0f', C.gold]} />
+      {members && v.defeated && (
+        <View style={[st.rowC, { marginTop: 10 }]}>
+          {claimed ? <Text style={[st.small, { color: C.good }]}>已讨伐，奖励已领取。</Text>
+            : myDmg > 0 ? <Btn small color={C.good} label={`领取讨伐奖励 +${GUILD_WIN_XP} XP`} onPress={() => {
+              const out = claimGuildReward(getState(), v.wk, GUILD_WIN_XP); if (!out.ok) return;
+              commit(out.state);
+              if (!onLevel(out.levelUp)) { tap('success'); onPopup({ kind: 'level', title: '【公会讨伐成功】', tag: 'GUILD RAID CLEAR', big: `+${GUILD_WIN_XP} XP`, bossImage: gb.key, text: `全员合力击败了「${gb.name}」。` }); }
+            }} /> : <Text style={st.small}>已被击破！本周至少完成 1 个任务才能领奖励。</Text>}
+        </View>
+      )}
+
+      <Text style={[st.xpLabel, { color: C.gold, marginTop: 16, marginBottom: 6 }]}>RANKING · 排行榜</Text>
+      {!members ? <Text style={st.small}>{err || '读取中…'}</Text> : (
+        <View style={{ gap: 6 }}>
+          {v.list.map((m, i) => {
+            const me = m._id === S.uid;
+            return (
+              <View key={m._id} style={[st.guildRow, me && { borderColor: C.gold }]}>
+                <Text style={[st.guildRank, i < 3 && { color: [C.gold, '#cfd8e6', '#d0884a'][i] }]}>{i + 1}</Text>
+                <View style={st.guildAvatar}><Image source={CHAR_IMG[m.form] || CHAR_IMG.E} style={st.formImg} resizeMode="cover" /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.qn} numberOfLines={1}>{m.name}{me ? '（你）' : ''}</Text>
+                  <Text style={st.qMeta}>LV.{m.level} · {m.form} · 连续 {m.streak} 天 · 本周 {m.weekDmg} 击</Text>
+                </View>
+                <Text style={[st.prog, { fontSize: 15, color: m.total && m.doneToday >= m.total ? C.good : C.fg }]}>{m.doneToday}/{m.total}</Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {!!err && members && <Text style={[st.small, { color: C.bad, marginTop: 8 }]}>{err}</Text>}
+      <View style={[st.between, { marginTop: 14 }]}>
+        <Btn small ghost color={C.gold} label={busy ? '…' : '刷新'} onPress={() => { tap(); refresh(); }} />
+        <Btn small ghost danger={leaveArmed} color={C.dim} label={leaveArmed ? '再按一次：离开公会' : '离开公会'} onPress={leave} />
+      </View>
+    </Win>
+  );
+}
+
 function Main() {
   const [S, setS] = useState(null);
   const [popup, setPopup] = useState(null);
@@ -798,6 +955,9 @@ function Main() {
           <Text style={[st.small, { marginTop: 8 }]}>{dmg >= BOSS_HP ? `已击破！周结束时领取 +${BOSS_WIN_XP} XP。` : `每完成 1 个任务 = 1 次攻击，突击检查 = 2 次。还剩 ${weekLeft} 天，没打倒${S.hard ? ` −${BOSS_LOSE_XP} XP` : ''}。`}</Text>
         </Win>
 
+        {/* GUILD */}
+        <GuildPanel S={S} getState={() => sRef.current} commit={commit} onPopup={setPopup} onLevel={levelPopup} />
+
         {/* STATUS */}
         <Win title="【状态】" tag="PLAYER STATUS" delay={0}>
           <View style={st.statusRow}>
@@ -1023,6 +1183,9 @@ const Legend = ({ color, l }) => (
 );
 
 const st = StyleSheet.create({
+  guildRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderWidth: 1, borderColor: 'rgba(255,209,102,0.25)', backgroundColor: 'rgba(4,10,30,0.6)' },
+  guildRank: { width: 22, textAlign: 'center', color: C.dim, fontFamily: ORB7, fontSize: 15 },
+  guildAvatar: { width: 40, height: 40, overflow: 'hidden', borderWidth: 1, borderColor: C.line },
   wrap: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 60, gap: 18 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4 },
   brand: { fontFamily: ORB, color: C.fg, fontSize: 20, letterSpacing: 6 },

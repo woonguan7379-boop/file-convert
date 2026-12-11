@@ -34,7 +34,12 @@
 4. 取名、主线剧情（视觉小说）、角色台词、每周 BOSS 战（28 血，赢 +100 / 输 −50）
 
 ## 还没做 / 下一步
-1. **组队功能**：等用户提供 Firebase 的 `firebaseConfig`（Firestore 测试模式，地区 asia-southeast1）。规划：用 Firestore REST API（不用 SDK），公会码邀请、成员进度（名字、等级、形态、今天完成几项、连续天数）、排行榜、公会 BOSS。照片和短视频分钟数不上传。要把 `firestore.googleapis.com` 加进环境网络。测试模式 30 天后过期，要给用户一段规则贴上。
+1. **组队功能（程式已完成，等 firebaseConfig）**：`guild.js`（Firestore REST，不用 SDK）、`firebaseConfig.js`（贴设定的地方，projectId 空白 = 公会卡片显示「尚未开通」）、`firestore.rules`（正式安全规则）。
+   - 公会码 6 位（不含 0/O/1/I），最多 30 人；成员资料只有：名字、等级、XP、形态、今天完成几项、连续天数、全清天数、本周攻击数。照片和短视频分钟数不上传（规则也会拒绝多余字段）。
+   - 公会 BOSS 用日历周（周一到周日），HP = 25 × 人数，击破后本周有出力的人可领 +60 XP（每周一次，存在本机 `S.team.claimed`）。
+   - 本机存 `S.uid`、`S.team`；重新开始 66 天会保留公会。
+   - 测试：`node tests/run-guild.mjs`（纯逻辑）；加 `FS_HOST=http://127.0.0.1:8080 FS_PROJECT=demo-ascend` 跑模拟器，或 `FS_PROJECT=<id> FS_KEY=<apiKey>` 跑真的 Firestore（规则要先贴上才会测到拒绝）。模拟器：`npm i -g firebase-tools`，`firebase emulators:start --only firestore --project demo-ascend`（firebase.json 指向 firestore.rules）。
+   - 还没做：用真的 Firestore 测、发布到 Expo Go、把 firestore.rules 贴进 Firebase 控制台（测试模式 30 天后过期）。
 2. 真机还没验证：计步器、相机、通知、动画、震动。
 3. Expo Go 大约每 4 个月升级 SDK，到时候要升级项目，否则打不开。
 

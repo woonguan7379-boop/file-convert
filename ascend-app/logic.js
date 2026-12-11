@@ -306,6 +306,7 @@ export function restart(state, todayKey) {
   const s = freshState(todayKey, state.seed);
   s.quests = clone(state.quests); s.hard = state.hard;
   s.log = [{ t: Date.now(), m: '重新开始 66 天修炼' }];
+  s.uid = state.uid; s.team = state.team || null; // restarting keeps your guild
   return s;
 }
 
@@ -354,3 +355,24 @@ export function unlockedEpisodes(state, episodes) {
   return n;
 }
 export function setName(state, name) { const s = clone(state); s.name = String(name).trim().slice(0, 12) || '玩家'; return s; }
+
+/* ---------- team (guild) — local side only; network code lives in guild.js ---------- */
+export function setTeam(state, team) {
+  const s = clone(state);
+  if (team) { s.team = { claimed: {}, ...(s.team || {}), ...team }; pushLog(s, `加入公会「${team.name}」`); }
+  else { if (s.team) pushLog(s, `离开公会「${s.team.name}」`); s.team = null; }
+  return s;
+}
+export function ensureUid(state, makeUid) {
+  if (state.uid) return state;
+  const s = clone(state); s.uid = makeUid(); return s;
+}
+/** Reward for a defeated guild boss, once per calendar week. */
+export function claimGuildReward(state, wk, xp) {
+  if (!state.team || (state.team.claimed || {})[wk]) return { state, levelUp: null, ok: false };
+  const s = clone(state);
+  s.team.claimed = { ...(s.team.claimed || {}), [wk]: true };
+  const levelUp = addXp(s, xp);
+  pushLog(s, `公会 BOSS 讨伐成功 +${xp} XP`);
+  return { state: s, levelUp, ok: true };
+}
