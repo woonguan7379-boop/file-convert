@@ -56,16 +56,46 @@ const withFace=(m,co)=>{const old=m.onBeforeCompile,u={fMap:{value:face()},hF:{v
   s.vertexShader='varying vec3 rP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrP=position;');
   s.fragmentShader='varying vec3 rP;uniform sampler2D fMap;uniform vec3 hF;float fA;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
 fA=0.;{float x=rP.x,y=rP.y-1.45,x2=x*x,y2=y*y;float f=${N[0]}+(${N[1]})*x2+(${N[2]})*y+(${N[3]})*y2+(${N[4]})*x2*x2+(${N[5]})*x2*y+(${N[6]})*y2*y+(${N[7]})*x2*y2;
- vec2 q=vec2((rP.x+.085)/.17,(rP.y-1.385)/.14);float on=step(abs(x),.082)*step(1.388,rP.y)*step(rP.y,1.522)*step(.0,rP.z)*(1.-smoothstep(.0085,.0105,rP.z-f))*step(-.03,rP.z-f);
- vec4 c=texture2D(fMap,q);fA=on;diffuseColor.rgb=mix(diffuseColor.rgb,c.rgb,c.a*on);}`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ vec2 q=vec2((rP.x+.085)/.17,(rP.y-1.385)/.14);float on=step(abs(x),.082)*step(1.388,rP.y)*step(rP.y,1.522)*step(.0,rP.z)*(1.-smoothstep(.0085,.0105,rP.z-f-.022*smoothstep(.024,.014,abs(x))*step(rP.y,1.474)*step(1.425,rP.y)))*step(-.03,rP.z-f);
+ vec4 c=texture2D(fMap,q);fA=on;diffuseColor.rgb=mix(diffuseColor.rgb,c.rgb,c.a*on);vec3 k=diffuseColor.rgb;float hr=step(.0105,rP.z-f)*step(1.462,rP.y)*step(rP.y,1.60)*step(abs(x),.1)*step(.03,rP.z)*(1.-on)*step(.024-.03*step(1.474,rP.y),abs(x));diffuseColor.rgb=mix(k,vec3(.012,.013,.022),hr*smoothstep(.05,.12,k.r)*step(rP.y,1.545));}`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 normal=normalize(mix(normal,normalize((viewMatrix*vec4(hF,0.)).xyz),fA*.55));`)};return m};
+// 铁山的脸：原贴图太糊，五官重新画（闭嘴、压眉、鼻梁一道疤）
+const TX=[-.067,.12],TY=[1.375,.105],TC=-.007;
+export function faceAxe(){const W=1024,H=Math.round(W*TY[1]/TX[1]),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),m=W/TX[1],X=x=>(x+TC-TX[0])*m,Y=y=>H-(y-TY[0])*m;
+ const soft=(x,y,rx,ry,k,a)=>{g.save();g.translate(X(x),Y(y));g.scale(1,ry/rx);const q=g.createRadialGradient(0,0,0,0,0,rx*m);q.addColorStop(0,`rgba(${k},${a})`);q.addColorStop(.5,`rgba(${k},${a*.45})`);q.addColorStop(1,`rgba(${k},0)`);g.fillStyle=q;g.fillRect(-rx*m,-rx*m,rx*2*m,rx*2*m);g.restore()};
+ const L=(a,w,col,close)=>{g.beginPath();a.forEach((q,i)=>i?q.length===2?g.lineTo(X(q[0]),Y(q[1])):g.quadraticCurveTo(X(q[0]),Y(q[1]),X(q[2]),Y(q[3])):g.moveTo(X(q[0]),Y(q[1])));if(close){g.closePath();g.fillStyle=col;g.fill()}else{g.lineWidth=w*m;g.strokeStyle=col;g.stroke()}};
+ g.lineCap='round';g.lineJoin='round';
+ // 肤色底，边缘淡出
+ g.fillStyle='#f3b096';for(const[y,rx,ry]of[[1.4515,.053,.0215],[1.430,.047,.026],[1.4015,.0345,.0165]])for(let i=0;i<26;i++){g.globalAlpha=.24;const k=1-i*.009;g.beginPath();for(let j=0;j<=60;j++){const a=j/60*6.2832,p=Math.cos(a),n=Math.sin(a);g.lineTo(X(Math.sign(p)*Math.abs(p)**.6*rx*k),Y(y+Math.sign(n)*Math.abs(n)**.6*ry*k))}g.fill()}g.globalAlpha=1;
+ g.globalCompositeOperation='source-atop';const D='128,58,44',B='255,214,188';
+ for(const k of[-1,1]){soft(k*.050,1.428,.022,.036,D,.5);soft(k*.027,1.456,.026,.015,D,.55);soft(k*.011,1.446,.010,.024,D,.5);soft(k*.0115,1.4185,.0085,.008,D,.55);soft(k*.029,1.4365,.018,.008,B,.55);soft(k*.024,1.412,.007,.016,D,.42)}
+ soft(0,1.437,.006,.026,B,.7);soft(0,1.4215,.008,.0065,B,.75);soft(0,1.4125,.017,.0055,D,.6);soft(0,1.3925,.017,.0055,D,.5);soft(0,1.3975,.019,.0045,'176,84,72',.6);
+ g.globalCompositeOperation='source-over';
+ for(const k of[-1,1]){const E=a=>a.map(q=>q.map((v,i)=>i%2?(v>1.4461&&v<1.4612?1.4500+(v-1.4500)*.72:v):v*k)),E2=a=>a.map(q=>q.map((v,i)=>i%2?v:v*k));
+  const up=E([[.0125,1.4478],[.022,1.4562,.0325,1.4570],[.0385,1.4572,.0420,1.4545]]),eye=[...up,...E([[.034,1.4478,.026,1.4468],[.018,1.4460,.0125,1.4478]])];
+  g.save();L(eye,0,'#e2d6ce',1);g.clip();const ix=X(k*.0268),iy=Y(1.4522),q=g.createLinearGradient(0,iy-.006*m,0,iy+.006*m);q.addColorStop(0,'#10181f');q.addColorStop(.55,'#2c3a44');q.addColorStop(1,'#6d8490');g.fillStyle=q;g.beginPath();g.arc(ix,iy,.0056*m,0,7);g.fill();g.strokeStyle='#0d1216';g.lineWidth=.0009*m;g.stroke();g.fillStyle='#06090c';g.beginPath();g.arc(ix,iy,.0024*m,0,7);g.fill();g.fillStyle='rgba(40,16,16,.5)';g.fillRect(0,Y(1.4585),W,.0042*m);g.fillStyle='#fff';g.beginPath();g.arc(ix-.0018*m,iy-.0016*m,.0010*m,0,7);g.fill();g.restore();
+  L([...up,...E([[.0432,1.4560],[.038,1.4594,.0325,1.4588],[.021,1.4580,.0118,1.4476]])],0,'#160d0d',1);L(E([[.0385,1.4500],[.031,1.4465,.023,1.4463]]),.0008,'rgba(96,40,34,.8)');L(E([[.0400,1.4440],[.030,1.4405,.018,1.4430]]),.0008,'rgba(130,62,50,.5)');
+  // 眉：粗，往中间压
+  L(E2([[.0050,1.4508],[.020,1.4585,.0490,1.4715],[.030,1.4735,.0085,1.4625],[.0040,1.4590,.0050,1.4508]]),0,'#1d1412',1);soft(k*.024,1.4555,.024,.006,'70,26,22',.6);
+  L(E([[.0035,1.4560],[.0050,1.4640,.0038,1.4700]]),.0009,'rgba(130,60,48,.65)');
+  // 鼻翼、法令纹
+  L(E([[.0098,1.4215],[.0128,1.4180,.0098,1.4152]]),.0009,'rgba(120,52,42,.75)');L(E([[.0072,1.4150],[.0050,1.4168,.0030,1.4148]]),.0013,'rgba(74,26,22,.85)');L(E([[.0150,1.4200],[.0225,1.4140,.0250,1.4055]]),.0009,'rgba(132,64,52,.55)')}
+ // 嘴：闭紧，嘴角往下
+ L([[-.0215,1.3992],[-.010,1.4022,0,1.4010],[.010,1.4022,.0215,1.3992]],.0016,'#5a211c');L([[-.0115,1.3942],[0,1.3925,.0115,1.3942]],.0008,'rgba(130,60,50,.6)');
+ // 疤
+ L([[-.030,1.4262],[-.006,1.4362,.020,1.4418]],.0026,'rgba(178,84,70,.75)');L([[-.029,1.4268],[-.006,1.4368,.019,1.4422]],.0008,'rgba(255,212,192,.85)');for(const[x,y]of[[-.019,1.4312],[-.006,1.4360],[.008,1.4394]])L([[x-.0016,y+.0032],[x+.0016,y-.0032]],.0010,'rgba(150,66,54,.7)');
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
+const withFaceAxe=m=>{const old=m.onBeforeCompile,u={fMap:{value:faceAxe()},hF:{value:V(0,0,1)}};m.userData.face=u;m.onBeforeCompile=(s,r)=>{old.call(m,s,r);Object.assign(s.uniforms,u);
+ s.fragmentShader='uniform sampler2D fMap;uniform vec3 hF;float fA;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+fA=0.;{vec2 q=vec2((oP.x+.067)/.12,(oP.y-1.375)/.105);float on=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.)*step(ZMIN,oP.z);vec4 c=texture2D(fMap,q);fA=on*c.a;diffuseColor.rgb=mix(diffuseColor.rgb,c.rgb,fA);}`.replace('ZMIN','.10')).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+normal=normalize(mix(normal,normalize((viewMatrix*vec4(hF,0.)).xyz),fA*.45));`)};m.customProgramCacheKey=()=>'faceAxe';return m};
 const basis=(y,z)=>{const a=V().copy(y).normalize(),c=V().copy(z).addScaledVector(a,-z.dot(a)).normalize(),x=V().crossVectors(a,c);return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,a,c))};
 const inv=q=>q.clone().invert(),aa=(a,d)=>Q().setFromAxisAngle(a,d);
 export class Rig{
  constructor(w,body,mk){const s=SRC[w],{g,map}=load(w);this.K=s.k;this.rest=s.d.rest.map(q=>V(...q));const R=this.rest;
   this.b=R.map(()=>{const b=new T.Bone();b.scale.setScalar(s.k);return b});const grp=this.grp=new T.Group();for(const b of this.b)grp.add(b);
   const sk=new T.Skeleton(this.b,R.map(r=>new T.Matrix4().makeTranslation(-r.x,-r.y,-r.z)));
-  const m0=mk({color:0xffffff,map,side:T.DoubleSide}),skin=s.d.face?withFace(m0,s.d.face):m0;this.fu=skin.userData.face||{hF:{value:V()}};this.turn=s.turn??.98;this.nod=s.nod??-.17;this.r0=V(...(s.d.tail||[.25,-.6,-.75])).normalize();for(const m of[skin,INK]){const q=new T.SkinnedMesh(g,m);q.bind(sk,new T.Matrix4());q.frustumCulled=false;grp.add(q);if(m!==INK){this.mesh=q;q.castShadow=q.receiveShadow=true}}body.add(grp);
+  const m0=mk({color:0xffffff,map,side:T.DoubleSide}),skin=s.d.face?withFace(m0,s.d.face):withFaceAxe(m0);this.fu=skin.userData.face||{hF:{value:V()}};this.turn=s.turn??.98;this.nod=s.nod??-.17;this.r0=V(...(s.d.tail||[.25,-.6,-.75])).normalize();for(const m of[skin,INK]){const q=new T.SkinnedMesh(g,m);q.bind(sk,new T.Matrix4());q.frustumCulled=false;grp.add(q);if(m!==INK){this.mesh=q;q.castShadow=q.receiveShadow=true}}body.add(grp);
   const dir=(a,b)=>V().subVectors(R[b],R[a]),back=V(0,0,-1),fw=V(0,0,1),L=(a,b)=>dir(a,b).length()*s.k;
   this.q0={};for(const[a,b,z]of[[B.arL,B.foL,back],[B.foL,B.haL,back],[B.arR,B.foR,back],[B.foR,B.haR,back],[B.thL,B.caL,fw],[B.caL,B.ftL,fw],[B.thR,B.caR,fw],[B.caR,B.ftR,fw]])this.q0[a]=inv(basis(dir(a,b),z));
   this.L={arL:L(B.arL,B.foL),foL:L(B.foL,B.haL),arR:L(B.arR,B.foR),foR:L(B.foR,B.haR),thL:L(B.thL,B.caL),caL:L(B.caL,B.ftL),thR:L(B.thR,B.caR),caR:L(B.caR,B.ftR)};
