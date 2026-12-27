@@ -1,9 +1,15 @@
 // 两个角色的所有数据。时间单位是帧，60 帧等于 1 秒；距离单位是米
+import {MO,COL} from './mocap.js';
 import {MOVES as M,CLASH as C0,REACT as R0,BASE,GUARD} from './moves.js';
 const k=(f,p)=>({f,p});
 // 把旧动作压到格斗游戏的速度，map 是 [旧帧,新帧]
 const warp=(d,map)=>{const at=f=>{for(let i=1;i<map.length;i++)if(f<=map[i][0]){const[a,b]=map[i-1],[c,e]=map[i];return Math.round(b+(f-a)*(e-b)/(c-a))}return map[map.length-1][1]};let last=0;return{hit:at(d.hit),end:at(d.end),ang:d.ang,keys:d.keys.map(q=>{let f=at(q.f);if(f<=last)f=last+1;last=f;return{f,p:{...q.p}}})}};
 const mv=(d,o)=>({act:3,stop:4,stun:17,bstun:12,kn:.05,go:.3,dmg:5,lvl:'mid',p:0,...d,...o});
+// 真人感动作：map 是 [游戏第几帧, 动作来源, 来源第几帧]，中间自动补
+const mo=(end,map,x)=>{const keys=[];for(let i=1;i<map.length;i++){const[a,c,s]=map[i-1],[b,c2,e]=map[i];if(c!==c2)continue;for(let f=Math.max(a+(i>1&&map[i-2][1]===c?1:0),2);f<=b;f++){const u=s+(e-s)*(f-a)/(b-a),M0=MO[c],j=Math.min(M0.length-2,Math.floor(u)),w=u-j,p={lh:0,...x};COL.forEach((n,q)=>p[n]=M0[j][q]+(M0[j+1][q]-M0[j][q])*w);if(keys.length&&keys[keys.length-1].f>=f)continue;keys.push({f,p})}}
+ // 换来源时角度接近着接上，不多转一圈
+ for(let i=1;i<keys.length;i++)for(const n of['th','phi','tw','roll','pt'])keys[i].p[n]-=360*Math.round((keys[i].p[n]-keys[i-1].p[n])/360);
+ keys.push({f:end,p:{}});return{end,keys,mo:1}};
 export const STOP={sword:{L:3,H:6},axe:{L:6,H:13},clash:9,ko:[14,10,6]}; // 停顿定死，页面不能改
 // 蹲、挡、跳的姿势
 export const POSE={
@@ -21,16 +27,16 @@ const high=(c,n)=>({...c,keys:c.keys.map(q=>q.p&&q.p.py>0?{...q,p:{...q.p,py:q.p
 export const KIT={
  sword:{name:'白笠',col:0xff2a14,col2:0xffb09a,walk:.036,back:.028,jump:.047,stride:.2,rad:.34,
   // 轻：一直按会接三下，突刺、上撩、转身斩
-  L:[mv(warp(M.sword.n[2],[[0,0],[7,4],[12,6],[18,9],[36,21]]),{go:.22,dmg:4,tr:4}),
-     mv(warp(M.sword.n[0],[[0,0],[7,4],[12,7],[17,11],[36,25]]),{go:.3,dmg:4,tr:5,stun:19}),
-     mv(warp(M.sword.n[1],[[0,0],[6,4],[15,10],[20,14],[38,32]]),{go:.4,dmg:7,tr:8,kn:.11,stun:22,re:'push'})],
+  L:[mv({...mo(27,[[2,'A',5],[7,'A',15],[14,'A',25]]),hit:7,ang:30},{go:.42,dmg:4,tr:5}),
+     mv({...mo(30,[[2,'B',4],[8,'B',15],[15,'B',26]]),hit:8,ang:-4},{go:.3,dmg:4,tr:5,stun:20}),
+     mv({...mo(38,[[2,'C',29],[11,'C',40],[21,'C',54]]),hit:11,ang:-50},{go:.5,dmg:7,tr:6,kn:.11,stun:22,re:'push'})],
   // 必杀技一：穿过对手的突进斩
-  S1:mv(warp(Hs,[[0,0],[12,7],[20,10],[27,15],[33,20],[50,27],[70,39]]),{name:'穿雨',from:10,act:8,mv:[8,17],go:2.5,thru:1,dmg:16,p:1,sp:1,tr:8,kn:.02,stun:32,bstun:20,re:'push'}),
+  S1:mv({...mo(40,[[2,'D',5],[10,'D',14],[15,'D',19],[25,'D',32]]),hit:15,ang:6},{name:'穿雨',from:10,act:8,mv:[8,17],go:2.5,thru:1,dmg:16,p:1,sp:1,tr:8,kn:.02,stun:32,bstun:20,re:'push'}),
   // 必杀技二：转着往上升，连打三下
   S2:mv({hit:8,end:56,ang:70,keys:[k(4,{phi:-70,r:.42,th:-90,roll:60,tw:-50,lean:30,hy:.42,spin:-40}),k(8,{phi:4,r:.56,th:12,roll:62,tw:14,lean:6,hy:.74,spin:360,py:.12,lz:.4}),k(14,{phi:14,r:.56,th:24,roll:58,tw:10,lean:0,hy:.86,spin:720,py:.66,rz:-.2,ry:.3,lz:.14,ly:.1}),k(20,{phi:30,r:.56,th:44,roll:46,tw:16,lean:-8,hy:.88,spin:1080,py:.98,rz:-.24,ry:.34,lz:.1,ly:.06}),k(27,{phi:96,r:.5,th:112,roll:16,tw:30,lean:-12,hy:.86,spin:1100,py:.9,rz:-.24,ry:.3,lz:.1,ly:.1}),k(38,{phi:60,r:.36,th:50,hy:.56,lean:26,spin:1080,py:0,rz:-.46,lz:.36}),k(56,{spin:1080})]},{name:'卷云',act:14,multi:[13,18],go:.55,dmg:6,p:0,sp:1,tr:8,launch:.082,hiY:2.9,bstun:18,stop:4}),
   U:mv(warp(Hs,[[0,0],[12,8],[20,14],[27,19],[33,24],[50,36],[70,54]]),{name:'一闪',from:13,act:10,mv:[12,21],go:3.4,thru:1,dmg:8,p:1,sp:1,sup:1,cuts:6,tr:9,kn:0,stun:70,bstun:26,re:'stab'}),
   // 重：双手把刀收到肩后，沉下去，腰先转，再整个人劈下来，刀停在低处
-  H:mv({hit:14,end:42,ang:-56,keys:[k(5,{phi:78,r:.33,sx:-.08,th:118,roll:16,tw:-46,lean:-4,hy:.72,hz:-.15,rz:-.56,lz:.26,ly:.05}),k(10,{phi:108,r:.36,sx:-.06,th:168,roll:18,tw:-54,lean:-2,hy:.62,hz:-.08,rz:-.56,lz:.44,ly:.08}),k(14,{phi:2,r:.5,sx:-.02,th:4,roll:22,tw:8,lean:20,hy:.58,hz:.2,rz:-.52,lz:.68}),k(18,{phi:-58,r:.46,sx:.02,th:-62,roll:26,tw:36,lean:33,hy:.5,hz:.24,rz:-.54,lz:.68}),k(28,{phi:-64,r:.45,sx:.03,th:-74,roll:26,tw:41,lean:35,hy:.49,hz:.23,rz:-.54,lz:.68}),k(42,{})]},{go:.7,dmg:14,p:1,tr:7,kn:.1,stun:27,bstun:18,re:'push'}),
+  H:mv({...mo(44,[[2,'H',7],[9,'H',19],[14,'H',26],[25,'H',42],[36,'H',58]]),hit:14,ang:-56},{go:.7,dmg:14,p:1,tr:7,kn:.1,stun:27,bstun:18,re:'push'}),
   cL:mv({hit:6,end:20,ang:-12,keys:[k(3,{...CS,phi:-20,r:-.06,th:-12,tw:-54}),k(6,{...CS,phi:-34,r:.57,sx:-.05,th:-16,tw:36,lean:30,hz:.16,lz:.62,rz:-.6,hy:.46,az:-.3}),k(9,{...CS,phi:-34,r:.56,sx:-.05,th:-16,tw:36,lean:30,hz:.16,lz:.62,rz:-.6,hy:.46,az:-.3}),k(20,CS)]},{go:.12,dmg:4,lvl:'low',tr:3,cr:1,stun:24}),
   // 蹲重：从地上往上撩，专打跳进来的人
   cH:mv({hit:9,end:38,ang:72,keys:[k(5,{phi:-104,r:.42,th:-140,roll:22,tw:-52,lean:30,hy:.42,hz:-.08,rz:-.5,lz:.4}),k(9,{phi:12,r:.56,sx:-.06,th:26,roll:16,tw:18,lean:4,hy:.66,hz:.14,lz:.5,rz:-.56}),k(14,{phi:96,r:.52,sx:-.06,th:112,roll:12,tw:48,lean:-16,hy:.86,hz:.08,lz:.4,rz:-.44,ry:.05}),k(22,{phi:98,r:.5,sx:-.06,th:116,roll:12,tw:46,lean:-14,hy:.84,hz:.06,lz:.4,rz:-.44}),k(38,{})]},{act:5,go:.2,dmg:12,p:1,tr:7,launch:.088,hiY:2.7,bstun:16}),

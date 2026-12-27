@@ -5,7 +5,9 @@ export const NAMES={sword:'剑',great:'大剑',axe:'斧',spear:'矛'};
 export const ORDER=['sword','great','axe','spear'];
 // 姿势参数：hz/hy 胯, lean/tw 躯干, hp 头, phi/r/sx 右手, th 武器角, roll/yaw 挥动平面,
 // rz/ry 右脚, lz/ly 左脚, lh 左手握武器(0-1), lg 左手握的位置, ax/ay/az 左手自由位置, pitch 全身后仰, py 离地, adv 前冲(0-1)
-export const BASE={hz:0,hy:.84,lean:6,tw:-14,hp:0,phi:-22,r:.4,sx:-.1,th:52,roll:0,yaw:0,rz:-.3,ry:0,lz:.26,ly:0,lh:0,lg:-.1,ax:.2,ay:1.05,az:.26,pitch:0,py:0,adv:0,spin:0,wo:0,wx:.2,wy:1.2,wa:0};
+export const BASE={hz:0,hy:.84,lean:6,tw:-14,hp:0,phi:-22,r:.4,sx:-.1,th:52,roll:0,yaw:0,rz:-.3,ry:0,lz:.26,ly:0,lh:0,lg:-.1,ax:.2,ay:1.05,az:.26,pitch:0,py:0,adv:0,spin:0,wo:0,wx:.2,wy:1.2,wa:0,
+// sd 躯干侧弯, pt 骨盆额外转动, hx/rx/lx 胯和脚的左右位置
+sd:0,pt:0,hx:0,rx:-.13,lx:.13};
 export const GUARD={
  // 剑：侧身压低，双手握剑，剑尖指着对手的喉咙
  sword:{lh:1,lg:-.14,phi:-32,r:.35,sx:-.06,th:32,hy:.79,tw:-24,lean:8,rz:-.5,lz:.34,ax:.26,ay:1.08,az:.2},

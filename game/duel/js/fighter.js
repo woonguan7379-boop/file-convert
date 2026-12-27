@@ -28,7 +28,7 @@ const clampTo=(p,o,L)=>{const d=p.distanceTo(o);if(d>L)p.sub(o).multiplyScalar(L
 export const WD={v:1.6};
 const turn=(v,p)=>{const b=p[IX.pitch];if(b){v.y-=.9;v.applyAxisAngle(X,b*D);v.y+=.9}return v.applyAxisAngle(Y,p[IX.spin]*D)};
 export function solve(p,out){const g=k=>p[IX[k]];const o=out||{hip:V(),qt:Q(),qp:Q(),sr:V(),sl:V(),hr:V(),hl:V(),qw:Q(),fr:V(),fl:V(),nk:V(),qh:Q(),dir:V(),wp:V(),q0:Q(),ch:V()};
- o.hip.set(0,g('hy'),g('hz'));o.qt.copy(ax(qa,Y,g('tw'))).multiply(ax(qb,X,g('lean')));o.qp.copy(ax(qa,Y,g('tw')*.4)).multiply(ax(qb,X,g('lean')*.35));
+ o.hip.set(g('hx'),g('hy'),g('hz'));o.qt.copy(ax(qa,Y,g('tw'))).multiply(ax(qb,X,g('lean'))).multiply(ax(qa,Z,g('sd')));o.qp.copy(ax(qa,Y,g('tw')*.4+g('pt'))).multiply(ax(qb,X,g('lean')*.35));
  o.ch.set(0,.4,0).applyQuaternion(o.qt).add(o.hip);o.sr.set(-.215,.47,0).applyQuaternion(o.qt).add(o.hip);o.sl.set(.215,.47,0).applyQuaternion(o.qt).add(o.hip);
  o.nk.set(0,.56,.01).applyQuaternion(o.qt).add(o.hip);o.qh.copy(ax(qa,Y,g('tw')*.3)).multiply(ax(qb,X,g('lean')*.4+g('hp')));
  o.q0.copy(ax(qa,Z,g('roll'))).multiply(ax(qb,Y,g('yaw')));const f=g('phi')*D,r=g('r');
@@ -36,7 +36,7 @@ export function solve(p,out){const g=k=>p[IX[k]];const o=out||{hip:V(),qt:Q(),qp
  o.qw.copy(o.q0).multiply(ax(qb,X,-g('th')));o.dir.set(0,0,1).applyQuaternion(o.qw);
  o.wp.copy(o.hr);const wo=Math.max(0,Math.min(1,g('wo')));if(wo>0){const u=ax(new T.Quaternion(),Y,-g('spin')),wq=new T.Quaternion().copy(u).multiply(ax(qb,X,-g('wa')));const c=V(0,g('wy'),g('wx')*WD.v).applyQuaternion(u),q=wo>=1?wq:o.qw.clone().slerp(wq,wo);const dd=V(0,0,1).applyQuaternion(q);o.wp.lerp(c.addScaledVector(dd,-.3),wo);o.qw.copy(q);o.wd=dd}else o.wd=o.dir;
  const lh=Math.max(0,Math.min(1,g('lh')));o.hl.set(g('ax'),g('ay')+g('hy')-.84,g('az')+g('hz')*.6).lerp(V().copy(o.dir).multiplyScalar(g('lg')).add(o.hr),lh);clampTo(o.hl,o.sl,.585);
- o.fr.set(-.13,.075+g('ry'),g('rz'));o.fl.set(.13,.075+g('ly'),g('lz'));return o}
+ o.fr.set(g('rx'),.075+g('ry'),g('rz'));o.fl.set(g('lx'),.075+g('ly'),g('lz'));return o}
 
 export const G={box:(x,y,z,r=.02)=>new RoundedBoxGeometry(x,y,z,2,Math.min(r,x/2.01,y/2.01,z/2.01)),cyl:(a,b,h,n=14,open)=>new T.CylinderGeometry(a,b,h,n,1,!!open),sph:(r,a=16,b=12,...k)=>new T.SphereGeometry(r,a,b,...k),lat:(pts,n=20)=>new T.LatheGeometry(pts.map(q=>new T.Vector2(...q)),n)};
 const ramp=(()=>{const t=new T.DataTexture(new Uint8Array([118,118,118,255,176,176,176,255,255,255,255,255,255,255,255,255]),4,1);t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;return t})();

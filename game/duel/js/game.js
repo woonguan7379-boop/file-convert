@@ -15,7 +15,7 @@ export class Game{
  constructor(a,b,ev){this.p=[a,b];this.ev=ev;this.stop=0;this.wave=null;this.cuts=null;this.stages=[];this.run=0;this.tk=0;this.mode='fight';this.log=[];this.hard=1;this.ai={t:40,mv:{x:0,y:0},cd:60};for(const q of this.p)this.prep(q)}
  // 每招先算好：打到多远、多高；转身的招微调角度，让刀刃在命中那格正对着对手
  prep(q){if(q.K.ok)return;q.K.ok=1;const f=q.f,w=q.w;for(const m of['L','H','cL','cH','jL','jH','S1','S2','U'])for(const d of[].concat(q.K[m])){const from=toArr(guard(w)),h=d.keys.find(z=>z.f>=d.hit);const at=t=>new Clip(d,w,from.slice(),null).sample(t,[]);
-   for(let i=0;i<6;i++){const c=f.zAt(at(d.hit),(ROOT[w]+TIP[w])/2);h.p.spin=(h.p.spin||0)-Math.atan2(c.x,c.z)*57.3}
+   for(let i=0;i<6;i++){const c=f.zAt(at(d.hit),(ROOT[w]+TIP[w])/2);const g=-Math.atan2(c.x,c.z)*57.3;if(d.mo)for(const z of d.keys)if(z.f<d.end){const u=(z.f-d.hit)/7;z.p.spin=(z.p.spin||0)+g*Math.max(0,1-u*u)}else;else h.p.spin=(h.p.spin||0)+g}
    let z=0,lo=9,hi=0;for(let t=d.hit-1;t<=d.hit+2;t++)for(const L of[ROOT[w],TIP[w]]){const c=f.zAt(at(t),L);if(L===TIP[w]&&t<=d.hit+1)z=Math.max(z,c.z);lo=Math.min(lo,c.y);hi=Math.max(hi,c.y)}
    d.rch=z;d.lo=d.air?lo-.25:Math.min(lo-.15,.85);d.hi=d.hiY||hi+.15}}
  // 小技能用完要等 3 秒，两招分开算
