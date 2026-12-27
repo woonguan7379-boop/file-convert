@@ -1,17 +1,28 @@
 // 有骨架的 3D 人物：把 solve() 算出来的姿势套到模型的骨头上
 import * as T from 'three';
-import BL from './bailing.js';
-import TS from './tieshan.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),Y=V(0,1);
 const raw=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
 const B={hips:0,s2:1,s1:2,s0:3,neck:4,head:5,shL:8,arL:9,foL:10,haL:11,shR:12,arR:13,foR:14,haR:15,thL:16,caL:17,ftL:18,toL:19,thR:20,caR:21,ftR:22,toR:23,tail:24};
-const SRC={sword:{d:BL,tex:'art/bailing.jpg',k:1.06},axe:{d:TS,tex:'art/tieshan.jpg',k:1.14,turn:.8,nod:-.06}};
+const VR=(n,k,o)=>({m:()=>import('./p_'+n+'.js'),tex:'art/p_'+n+'.webp',k,vr:1,...o});
+// 每个角色一套模型，要用到才下载
+const SRC={bai:{m:()=>import('./bailing.js'),tex:'art/bailing.jpg',k:1.06},tie:{m:()=>import('./tieshan.js'),tex:'art/tieshan.jpg',k:1.14,turn:.8,nod:-.06},
+ shuang:VR('shuang',1.045),hong:VR('hong',1.09),zi:VR('zi',1.045),qing:VR('qing',1.045),fei:VR('fei',1.09),cang:VR('cang',.975),ying:VR('ying',.955),xuan:VR('xuan',.98)};
 export const hasRig=w=>!!SRC[w];
-const cache={};
-function load(w){if(cache[w])return cache[w];const{d,tex}=SRC[w],g=new T.BufferGeometry();const A=(n,a,s,nz)=>g.setAttribute(n,new T.BufferAttribute(a,s,nz));
+const cache={},wait={};
+export const isReady=w=>!!cache[w];
+export const ensure=w=>wait[w]||(wait[w]=SRC[w].m().then(q=>{const c=load(w,q.default);return c.ready.then(()=>{cache[w]=c})}).catch(e=>{delete wait[w];throw e}));
+function load(w,d){const{tex,vr}=SRC[w],g=new T.BufferGeometry();const A=(n,a,s,nz)=>g.setAttribute(n,new T.BufferAttribute(a,s,nz));
  const p=new Int16Array(raw(d.pos)),f=new Float32Array(p.length);for(let i=0;i<f.length;i++)f[i]=p[i]/32767*2;A('position',f,3);A('normal',new Int8Array(raw(d.nor)),3,true);A('uv',new Uint16Array(raw(d.uv)),2,true);A('ink',new Uint8Array(raw(d.ink)),1,true);A('skinIndex',new Uint8Array(raw(d.j)),4);A('skinWeight',new Uint8Array(raw(d.w)),4,true);g.setIndex(new T.BufferAttribute(new Uint16Array(raw(d.i)),1));
- let map;const ready=new Promise((ok,no)=>{map=new T.TextureLoader().load(tex,ok,undefined,()=>no(new Error('人物贴图读不到')))});map.colorSpace=T.SRGBColorSpace;map.flipY=false;map.anisotropy=4;return cache[w]={g,map,ready}}
-export const rigReady=Promise.all(Object.keys(SRC).map(w=>load(w).ready));
+ let map;const ready=new Promise((ok,no)=>{map=new T.TextureLoader().load(tex,ok,undefined,()=>no(new Error('人物贴图读不到')))});map.colorSpace=T.SRGBColorSpace;map.flipY=false;map.anisotropy=4;if(!vr)return{d,g,map,ready};
+ // 新角色：身体一份，会动的脸（眨眼、张嘴、皱眉）另外一份
+ const all=g.index.array,nb=d.nb,fi=new Uint16Array(raw(d.fi)),mp=new Int32Array(d.n).fill(-1);fi.forEach((v,k)=>mp[v]=k);const body=[],face=[],over=[];for(let k=0;k<all.length;k+=3){const a=all[k],b=all[k+1],c=all[k+2],on=mp[a]>=0||mp[b]>=0||mp[c]>=0;(k>=nb?over:on?face:body).push(a,b,c)}
+ g.setIndex(body);const part=ix=>{const re=new Map(),src=[];const id=ix.map(v=>{let k=re.get(v);if(k===undefined){k=src.length;re.set(v,k);src.push(v)}return k});const h=new T.BufferGeometry();for(const n in g.attributes){const a=g.attributes[n],s=a.itemSize,o=new a.array.constructor(src.length*s);src.forEach((v,k)=>{for(let q=0;q<s;q++)o[k*s+q]=a.array[v*s+q]});h.setAttribute(n,new T.BufferAttribute(o,s,a.normalized))}
+  h.setIndex(id);h.morphTargetsRelative=true;h.morphAttributes.position=MOR.map(k=>{const m=new Int16Array(raw(d.mor[k])),o=new Float32Array(src.length*3);src.forEach((v,j)=>{const z=mp[v];if(z>=0)for(let q=0;q<3;q++)o[j*3+q]=m[z*3+q]/32767*.05});return new T.BufferAttribute(o,3)});return h};
+ return{d,g,map,ready,fg:part(face),og:part(over)}}
+// 没上场的角色先从显卡里拿掉，手机才不会爆
+export const trim=keep=>{for(const w in cache)if(!keep.includes(w)){const c=cache[w];c.map.dispose();c.g.dispose();c.fg&&c.fg.dispose();c.og&&c.og.dispose()}};
+export const MOR=['blink','open','angry','pain'];
+export const rigReady=Promise.all(['bai','tie'].map(ensure));
 const INK=new T.ShaderMaterial({side:T.BackSide,vertexShader:`#include <common>
 #include <skinning_pars_vertex>
 attribute float ink;
@@ -24,6 +35,8 @@ void main(){
 vec4 v=modelViewMatrix*vec4(transformed,1.);vec3 n=normalize(normalMatrix*objectNormal);v.xyz+=n*(.0006+.00028*-v.z)*ink;v.z-=.006+.01*(1.-ink);gl_Position=projectionMatrix*v;}`,fragmentShader:`void main(){gl_FragColor=vec4(.105,.07,.11,1.);
 #include <colorspace_fragment>
 }`});
+// 有透明布料的模型：描边也要看贴图，透明的地方不描
+const inkMap=map=>{const m=INK.clone();m.uniforms={map:{value:map}};m.vertexShader=INK.vertexShader.replace('attribute float ink;','attribute float ink;varying vec2 q;').replace('void main(){','void main(){q=uv;');m.fragmentShader=INK.fragmentShader.replace('void main(){','uniform sampler2D map;varying vec2 q;void main(){if(texture2D(map,q).a<.5)discard;');return m};
 // 脸：眼睛、眉毛、嘴用清楚的线条重新画，贴在脸皮上（头发会自然盖住它）
 const FX=[-.085,.17],FY=[1.385,.14];
 export function face(mood=0){const W=1024,H=Math.round(W*FY[1]/FX[1]),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),X=x=>(x-FX[0])/FX[1]*W,Y=y=>H-(y-FY[0])/FY[1]*H,m=W/FX[1];
@@ -91,16 +104,20 @@ fA=0.;{vec2 q=vec2((oP.x+.067)/.12,(oP.y-1.375)/.105);float on=step(0.,q.x)*step
 normal=normalize(mix(normal,normalize((viewMatrix*vec4(hF,0.)).xyz),fA*.45));`)};m.customProgramCacheKey=()=>'faceAxe';return m};
 const basis=(y,z)=>{const a=V().copy(y).normalize(),c=V().copy(z).addScaledVector(a,-z.dot(a)).normalize(),x=V().crossVectors(a,c);return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,a,c))};
 const inv=q=>q.clone().invert(),aa=(a,d)=>Q().setFromAxisAngle(a,d);
+// 脸部表情：平时会眨眼，出招皱眉张嘴，被打时痛苦
 export class Rig{
- constructor(w,body,mk){const s=SRC[w],{g,map}=load(w);this.K=s.k;this.rest=s.d.rest.map(q=>V(...q));const R=this.rest;
+ constructor(w,body,mk){const s=SRC[w],{d,g,map,fg,og}=cache[w];this.vr=!!s.vr;s.d=d;this.ank=d.rest[18][1];this.K=s.k;this.rest=s.d.rest.map(q=>V(...q));const R=this.rest;
   this.b=R.map(()=>{const b=new T.Bone();b.scale.setScalar(s.k);return b});const grp=this.grp=new T.Group();for(const b of this.b)grp.add(b);
   const sk=new T.Skeleton(this.b,R.map(r=>new T.Matrix4().makeTranslation(-r.x,-r.y,-r.z)));
-  const m0=mk({color:0xffffff,map,side:T.DoubleSide}),skin=s.d.face?withFace(m0,s.d.face):withFaceAxe(m0);this.fu=skin.userData.face||{hF:{value:V()}};this.turn=s.turn??.98;this.nod=s.nod??-.17;this.r0=V(...(s.d.tail||[.25,-.6,-.75])).normalize();for(const m of[skin,INK]){const q=new T.SkinnedMesh(g,m);q.bind(sk,new T.Matrix4());q.frustumCulled=false;grp.add(q);if(m!==INK){this.mesh=q;q.castShadow=q.receiveShadow=true}}body.add(grp);
+  const m0=mk({color:0xffffff,map,side:T.DoubleSide}),skin=s.vr?m0:s.d.face?withFace(m0,s.d.face):withFaceAxe(m0);this.fu=skin.userData.face||{hF:{value:V()}};this.turn=s.turn??.98;this.nod=s.nod??-.17;this.r0=V(...(s.d.tail||[.25,-.6,-.75])).normalize();const ik=s.vr?inkMap(map):INK;for(const m of[skin,ik]){const q=new T.SkinnedMesh(g,m);q.bind(sk,new T.Matrix4());q.frustumCulled=false;grp.add(q);if(m!==ik){this.mesh=q;q.castShadow=q.receiveShadow=true}}
+  if(s.vr){m0.alphaTest=.5;m0.userData.vr=1;const mo=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide,color:0xd8d2d2,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});this.fm=[[fg,m0],[og,mo]].map(([h,m])=>{const q=new T.SkinnedMesh(h,m);q.bind(sk,new T.Matrix4());q.frustumCulled=false;q.receiveShadow=m===m0;q.castShadow=m===m0;if(m!==m0)q.renderOrder=1;grp.add(q);return q});this.ex={blink:0,open:0,angry:.35,pain:0}}
+  body.add(grp);
   const dir=(a,b)=>V().subVectors(R[b],R[a]),back=V(0,0,-1),fw=V(0,0,1),L=(a,b)=>dir(a,b).length()*s.k;
   this.q0={};for(const[a,b,z]of[[B.arL,B.foL,back],[B.foL,B.haL,back],[B.arR,B.foR,back],[B.foR,B.haR,back],[B.thL,B.caL,fw],[B.caL,B.ftL,fw],[B.thR,B.caR,fw],[B.caR,B.ftR,fw]])this.q0[a]=inv(basis(dir(a,b),z));
   this.L={arL:L(B.arL,B.foL),foL:L(B.foL,B.haL),arR:L(B.arR,B.foR),foR:L(B.foR,B.haR),thL:L(B.thL,B.caL),caL:L(B.caL,B.ftL),thR:L(B.thR,B.caR),caR:L(B.caR,B.ftR)};
   this.H={};for(const k of['L','R']){const h=s.d.grip[k],y=V(...h.y),z=V(...h.s);this.H[k]={qi:inv(basis(y,z)),g:V(...h.g).multiplyScalar(s.k)}}
   this.tq=Q();this.tv=V();this.tp=V();this.grip=V();this.hipA=V(0,R[B.thL].y+.06/s.k,R[B.thL].z)}
+ emote(o){if(!this.fm)return;const e=this.ex;for(const k in e){e[k]+=((o[k]??0)-e[k])*(k==='blink'?.6:.25)}for(const q of this.fm)MOR.forEach((k,i)=>q.morphTargetInfluences[i]=e[k])}
  set(i,p,q){this.b[i].position.copy(p);this.b[i].quaternion.copy(q)}
  off(a,b,q){return V().subVectors(this.rest[b],this.rest[a]).multiplyScalar(this.K).applyQuaternion(q)}
  child(a,b,q){const p=this.off(a,b,this.b[a].quaternion).add(this.b[a].position);this.set(b,p,q);return p}
@@ -122,11 +139,14 @@ export class Rig{
   const hq=aa(Y,-face*this.turn).multiply(s.qh).multiply(aa(V(1),this.nod));this.child(B.s0,B.neck,s.qt.clone().slerp(hq,.45));this.child(B.neck,B.head,hq);this.child(B.head,6,hq);this.child(B.head,7,hq);
   for(const k of['L','R'])this.child(B.s0,B['sh'+k],s.qt);
   const aL=this.off(B.shL,B.arL,s.qt).add(this.b[B.shL].position),aR=this.off(B.shR,B.arR,s.qt).add(this.b[B.shR].position);
-  this.grip.copy(this.arm('R',B.shR,B.arR,B.foR,B.haR,aR,s.hr,s.dir,1,eR));this.arm('L',B.shL,B.arL,B.foL,B.haL,aL,s.hl,s.dir,lh,eL);
-  const lift=.137*K-.075,hp=this.b[B.hips].position;
+  this.grip.copy(this.arm('R',B.shR,B.arR,B.foR,B.haR,aR,s.hr,s.dir,1,eR));if(this.two){// 左手也有刀：刀尖朝前上方，反握就朝后
+   const f=this.ik(B.arL,B.foL,aL,s.hl,this.L.arL,this.L.foL,eL).fd,d=V(0,.5,1).applyQuaternion(s.qp),w=V().copy(d).addScaledVector(f,.55-d.dot(f)).normalize(),lw=w.clone().multiplyScalar(this.two);if(this.two<0)w.set(.2,.75,.65).applyQuaternion(s.qp).addScaledVector(f,-.2).normalize(),lw.copy(w).negate();
+   this.gripL=this.arm('L',B.shL,B.arL,B.foL,B.haL,aL,s.hl,w,1,eL);const x=V().crossVectors(V(0,1,0),lw).normalize();this.qL=Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,V().crossVectors(lw,x),lw))}
+  else this.arm('L',B.shL,B.arL,B.foL,B.haL,aL,s.hl,s.dir,lh,eL);
+  const lift=(this.vr?this.ank:.137)*K-.075,hp=this.b[B.hips].position;
   for(const[k,f,q,o]of[['R',s.fr,fR,-.25],['L',s.fl,fL,.2]]){const A=this.off(B.hips,B['th'+k],s.qp).add(hp),E=this.floor(V(f.x,f.y+lift,f.z)),r=this.ik(B['th'+k],B['ca'+k],A,E,this.L['th'+k],this.L['ca'+k],V(o,.1,1));this.set(B['ft'+k],r.e,q);this.child(B['ft'+k],B['to'+k],q)}}
  // 脚不会插进地里（倒地、起身时）
- floor(E){const m=this.grp.matrixWorld;E.applyMatrix4(m);if(E.y<.13)E.y=.13;return E.applyMatrix4(this.im)}
+ floor(E){const m=this.grp.matrixWorld;E.applyMatrix4(m);const mn=this.vr?this.ank*this.K-.008:.13;if(E.y<mn)E.y=mn;return E.applyMatrix4(this.im)}
  // 马尾：弹簧，跟着头甩（世界坐标）
  sway(k,face){const hb=this.b[B.head],L=.2;this.child(B.head,B.tail,hb.quaternion);const tb=this.b[B.tail];this.fu.hF.value.set(-.12*face,.32,1).normalize().applyQuaternion(hb.quaternion);this.grp.updateWorldMatrix(true,false);const a=V().copy(tb.position).applyMatrix4(this.grp.matrixWorld),wq=this.grp.getWorldQuaternion(Q()),hw=(this.fu.hF.value.applyQuaternion(wq),wq.clone().multiply(hb.quaternion)),r0=this.r0,rest=r0.clone().applyQuaternion(hw),tg=V().copy(a).addScaledVector(rest,L);
   if(!this.ok||this.tp.distanceTo(tg)>.9){this.tp.copy(tg);this.tv.set(0,0,0);this.ok=1}

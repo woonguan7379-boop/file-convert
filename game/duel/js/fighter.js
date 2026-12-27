@@ -4,13 +4,14 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {BASE,GUARD} from './moves.js';
 import {BODY} from './body.js';
 import {Rig,hasRig} from './rig.js';
+import {ARMS} from './arms.js';
 export const KEYS=Object.keys(BASE),N=KEYS.length,IX=Object.fromEntries(KEYS.map((k,i)=>[k,i]));
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),D=Math.PI/180,Q=()=>new T.Quaternion();
 export const toArr=(o)=>KEYS.map(k=>o[k]);
 export const guard=w=>({...BASE,...GUARD[w]});
 // 一段动作：各参数用保形三次曲线，速度连续，不会一格一格停
 export class Clip{
- constructor(def,w,from,vel){const g=guard(w);const one=w==='sword'&&def.keys.some(q=>q.p.ax!==undefined);let cur={...g};this.def=def;this.end=def.end;this.t=[0];this.v=[from];
+ constructor(def,w,from,vel){const g=guard(w);const one=ONE.has(w)&&def.keys.some(q=>q.p.ax!==undefined);let cur={...g};this.def=def;this.end=def.end;this.t=[0];this.v=[from];
   const WR=[IX.th,IX.phi,IX.spin,IX.wa];def.keys.forEach((q,j)=>{cur={...g,...(one&&j<def.keys.length-1?{lh:0}:0),...q.p};if(def.rel){if(q.p.th!==undefined)cur.th=g.th+(q.p.th-52)*.55;if(q.p.phi!==undefined)cur.phi=g.phi+(q.p.phi+22)*.7}const v=toArr(cur);if(j===0)for(const i of WR)from[i]-=360*Math.round((from[i]-v[i])/360);else if(j===def.keys.length-1){const u=this.v[this.v.length-1];for(const i of WR)if(q.p[KEYS[i]]===undefined)v[i]+=360*Math.round((u[i]-v[i])/360)}this.t.push(q.f);this.v.push(v)});
   const n=this.t.length,m=this.m=this.t.map(()=>new Float64Array(N));
   for(let i=0;i<N;i++){const d=[];for(let k=0;k<n-1;k++)d.push((this.v[k+1][i]-this.v[k][i])/(this.t[k+1]-this.t[k]));
@@ -62,7 +63,7 @@ export class Part{constructor(){this.m=new Map()}
  add(mat,geo,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){const g=geo.index?geo.toNonIndexed():geo.clone();for(const k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k);g.applyMatrix4(new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(sx,sy,sz)));if(!this.m.has(mat))this.m.set(mat,[]);this.m.get(mat).push(g);return this}
  build(){const o=new T.Group();for(const[mat,gs]of this.m){const m=new T.Mesh(mergeGeometries(gs),mat);m.castShadow=m.receiveShadow=true;o.add(m)}const all=mergeGeometries([...this.m.values()].flat().map(g=>{const c=new T.BufferGeometry();c.setAttribute('position',g.attributes.position);c.setAttribute('normal',g.attributes.normal);return c}));o.add(new T.Mesh(all,INK));return o}}
 export const steel=()=>new T.MeshStandardMaterial({color:0xdfe5ec,metalness:1,roughness:.17,emissive:0x9aa6b8,emissiveIntensity:.08});
-export function weapon(w){const P=new Part(),S=steel(),edge=new T.MeshStandardMaterial({color:0xffffff,metalness:.8,roughness:.16}),wood=new T.MeshStandardMaterial({color:0x6b3f24,roughness:.7}),brass=new T.MeshStandardMaterial({color:0xd9a648,metalness:.9,roughness:.35}),red=new T.MeshStandardMaterial({color:0xc9341f,roughness:.8,side:T.DoubleSide}),dark=new T.MeshStandardMaterial({color:0x5d6672,metalness:.85,roughness:.42});
+export function weapon(w,o={}){if(ARMS[w])return ARMS[w](o,{Part,G,steel});const P=new Part(),S=steel(),edge=new T.MeshStandardMaterial({color:0xffffff,metalness:.8,roughness:.16}),wood=new T.MeshStandardMaterial({color:0x6b3f24,roughness:.7}),brass=new T.MeshStandardMaterial({color:0xd9a648,metalness:.9,roughness:.35}),red=new T.MeshStandardMaterial({color:0xc9341f,roughness:.8,side:T.DoubleSide}),dark=new T.MeshStandardMaterial({color:0x5d6672,metalness:.85,roughness:.42});
  const blade=(pts,th,bv)=>{const s=new T.Shape(pts.map(q=>new T.Vector2(...q)));const g=new T.ExtrudeGeometry(s,{depth:th,bevelEnabled:true,bevelThickness:th*.7,bevelSize:bv,bevelSegments:1,steps:1});g.translate(0,0,-th/2);g.rotateY(-Math.PI/2);return g};
  const c=Math.PI/2;
  if(w==='sword'){P.add(S,blade([[.09,-.013],[.5,-.0125],[.84,-.0105],[.96,.008],[.84,.0105],[.5,.0115],[.09,.011]],.0022,.0035)).add(brass,G.box(.03,.13,.026,.01),0,0,.068).add(brass,G.sph(.02),0,0,-.215).add(wood,G.cyl(.0145,.0155,.27),0,0,-.07,c);for(let i=0;i<7;i++)P.add(brass,new T.TorusGeometry(.0155,.0022,5,12),0,0,-.19+i*.036);P.add(red,G.cyl(.005,.012,.12,8),0,-.07,-.217)}
@@ -71,17 +72,20 @@ export function weapon(w){const P=new Part(),S=steel(),edge=new T.MeshStandardMa
  if(w==='spear'){P.add(wood,G.cyl(.017,.02,2.15),0,0,.16,c).add(S,blade([[1.24,-.015],[1.31,-.05],[1.56,0],[1.31,.05],[1.24,.015]],.01,.007)).add(brass,G.cyl(.026,.026,.08),0,0,1.21,c).add(brass,G.cyl(.024,.01,.1),0,0,-.94,c);for(let i=0;i<9;i++){const a=i/9*6.283;P.add(red,G.cyl(.004,.016,.2,5),Math.cos(a)*.04,Math.sin(a)*.04,1.1,c-.28*Math.sin(a),0,.28*Math.cos(a))}}
  return P.build()}
 export const TIP={sword:.95,great:1.36,axe:1.0,spear:1.55},ROOT={sword:.3,great:.42,axe:.62,spear:1.2};
+// 新武器：从哪里到哪里算刀刃
+Object.assign(TIP,{dual:.80,scythe:1.12,umb:1.02,iai:1.08,dag:.46,dark:1.22});Object.assign(ROOT,{dual:.22,scythe:.62,umb:.4,iai:.3,dag:.12,dark:.36});
+const ONE=new Set(['sword','dual','umb','iai','dag','dark']);
 
 export class Fighter{
- constructor(scene,face,o){this.face=face;this.scene=scene;this.k=o.scale||1;
+ constructor(scene,face,o){this.o=o;this.face=face;this.scene=scene;this.k=o.scale||1;
   this.root=new T.Group();this.root.scale.setScalar(this.k);this.pit=new T.Group();this.pit.position.y=.9;this.body=new T.Group();this.body.position.y=-.9;this.root.add(this.pit);this.pit.add(this.body);scene.add(this.root);this.mats=[];
   const M=q=>{const m=q.metalness>.5?new T.MeshStandardMaterial(q):toon(q);this.mats.push(m);return m},A=p=>{const g=p.build();this.body.add(g);return g};
-  const b=BODY[o.w](A,M,()=>{const g=new T.Group();this.body.add(g);return g});Object.assign(this,b);if(hasRig(o.w))this.rig=new Rig(o.w,this.body,M);this.wh=new T.Group();this.body.add(this.wh);this.ws={};
+  const b=(BODY[o.c]||BODY.any)(A,M,()=>{const g=new T.Group();this.body.add(g);return g},o);Object.assign(this,b);if(hasRig(o.c))this.rig=new Rig(o.c,this.body,M);this.wh=new T.Group();this.body.add(this.wh);this.ws={};
   // 飘带和衣摆
   this.sc=b.rib.map(([part,at,w,n,len,mat],i)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*6),3));const id=[];for(let k=0;k<n-1;k++){const a=k*2;id.push(a,a+1,a+2,a+1,a+3,a+2)}g.setIndex(id);const m=new T.Mesh(g,b[mat]);m.frustumCulled=false;scene.add(m);return{m,part,at:V(...at),w,len:len*this.k,p:Array.from({length:n},()=>V()),q:Array.from({length:n},()=>V()),i}});
   this.S=null;this.x=0;this.lift=0;this.pitch=0;this.jx=0;this.px=0;this.pl=0;this.pp=0;this.ph=this.pph=0;this.wk=this.pwk=0;this.setWeapon(o.w);this.flash=0;this.col=new T.Color(0xffffff);this.snap()}
  alt(v){for(const m of this.mats){if(!m.userData.c0)m.userData.c0=m.color.clone();m.color.copy(m.userData.c0);if(v)m.color.multiply(new T.Color(.62,.78,1.15))}}
- setWeapon(w){this.w=w;if(!this.ws[w]){this.ws[w]=weapon(w);this.wh.add(this.ws[w])}for(const k in this.ws)this.ws[k].visible=k===w;const g=toArr(guard(w));this.pose=g;this.prev=g.slice();this.vel=new Float64Array(N)}
+ setWeapon(w){this.w=w;if(!this.ws[w]){this.ws[w]=weapon(w,this.o);this.wh.add(this.ws[w]);const L=this.ws[w].userData;if(L.left){this.wl=L.left;this.body.add(L.left);this.rig.two=L.rev?-1:1}if(L.hip){this.pel.add(L.hip)}this.canopy=L.canopy}for(const k in this.ws)this.ws[k].visible=k===w;const g=toArr(guard(w));this.pose=g;this.prev=g.slice();this.vel=new Float64Array(N)}
  settle(n){this.play({end:n,keys:[{f:n,p:{}}]})}
  play(def,t0=0){this.pose[IX.adv]=0;this.prev[IX.adv]=0;this.vel[IX.adv]=0;this.clip=new Clip(def,this.w,this.pose.slice(),this.vel);for(const i of[IX.th,IX.phi,IX.spin,IX.wa]){const d=this.clip.v[0][i]-this.pose[i];this.pose[i]+=d;this.prev[i]+=d}this.t=0;if(t0){this.t=t0;this.clip.sample(t0,this.pose)}}
  tick(){this.prev=this.pose.slice();if(this.clip){this.t++;this.clip.sample(this.t,this.pose);for(let i=0;i<N;i++)this.vel[i]=this.pose[i]-this.prev[i];if(this.t>=this.clip.end){this.clip=null;this.vel.fill(0)}}else this.vel.fill(0)}
@@ -103,6 +107,8 @@ export class Fighter{
   if(this.rig){const lh=Math.max(0,Math.min(1,p[IX.lh])),wo=Math.max(0,Math.min(1,p[IX.wo])),q=(x,y)=>Q().setFromEuler(new T.Euler(x,y,0));
    this.rig.pose(s,q(Math.min(.7,Math.max(0,s.fr.y-.075)*2+(p[IX.rz]<-.42?.35:0)),-.2),q(Math.max(0,s.fl.y-.075)*1.5,.02),this.face,lh,eR,eL);
    this.torso.position.y*=1.1;this.head.position.copy(this.rig.b[5].position);this.wh.position.copy(s.wp).addScaledVector(V().subVectors(this.rig.grip,s.hr),1-wo);this.wh.quaternion.copy(s.qw);
+   if(this.wl){this.wl.position.copy(this.rig.gripL);this.wl.quaternion.copy(this.rig.qL)}
+   if(this.canopy){const u=this.canopy.userData;u.v=(u.v||0)+((this.open?1:0)-(u.v||0))*.35;const k=.085+.915*u.v;this.canopy.scale.set(k,k,2.1-1.1*u.v);this.canopy.rotation.z+=(this.open===2?.5:0)}
    for(const m of this.mats){m.emissive.copy(this.col);m.emissiveIntensity=this.flash}this.root.updateMatrixWorld(true);return}
   this.limb(s.sr,s.hr,.3,.305,eR,this.ur,this.lr);this.limb(s.sl,s.hl,.3,.305,eL,this.ul,this.ll);
   const hR=V(-.09,-.06,0).applyQuaternion(s.qp).add(s.hip),hL=V(.09,-.06,0).applyQuaternion(s.qp).add(s.hip);
@@ -114,5 +120,7 @@ export class Fighter{
  cloth(k,t){const wind=.0011;if(this.rig)this.rig.sway(k,this.face);for(const s of this.sc){const o=this[s.part],a=V().copy(s.at).applyMatrix4(o.matrixWorld),n=s.p.length,L=s.len;if(!s.ok||s.p[0].distanceTo(a)>1.2){s.p.forEach((v,i)=>{v.copy(a);v.y-=i*L;s.q[i].copy(v)});s.ok=1}
    for(let i=1;i<n;i++){const v=s.p[i],q=s.q[i],vx=(v.x-q.x)*.94,vy=(v.y-q.y)*.94,vz=(v.z-q.z)*.94;q.copy(v);v.x+=(vx+wind*1.5+Math.sin(t*2.2+i*.7+s.i*2)*.0007)*k;v.y+=(vy-.0024)*k;v.z+=(vz+Math.cos(t*1.7+i*.6+s.i*3)*.0006)*k}
    for(let r=0;r<5;r++){s.p[0].copy(a);for(let i=1;i<n;i++){const u=s.p[i-1],v=s.p[i],d=V().subVectors(v,u),l=d.length()||1,e=(l-L)/l;if(i===1)v.addScaledVector(d,-e);else{u.addScaledVector(d,e*.5);v.addScaledVector(d,-e*.5)}if(v.y<.03)v.y=.03}}
+   // 披风和围巾不能穿过身体：一定留在背后
+   if(this.rig&&this.rig.vr){const bk=V(0,0,-1).applyQuaternion(this.torso.getWorldQuaternion(this.tq=this.tq||Q())).setY(0).normalize(),c=this.torso.getWorldPosition(V());for(let i=1;i<n;i++){const v=s.p[i],m=(.12+Math.min(.14,i*.022))*this.k-((v.x-c.x)*bk.x+(v.z-c.z)*bk.z);if(m>0){v.addScaledVector(bk,m);s.q[i].addScaledVector(bk,m*.9)}}}
    s.p[0].copy(a);const P=s.m.geometry.attributes.position,rx=V(1,0,0).applyQuaternion(o.getWorldQuaternion(this.tq=this.tq||Q())).multiplyScalar(s.w*this.k);for(let i=0;i<n;i++){const v=s.p[i],w=.7+.3*Math.min(1,i/3);P.setXYZ(i*2,v.x+rx.x*w,v.y+rx.y*w,v.z+rx.z*w);P.setXYZ(i*2+1,v.x-rx.x*w,v.y-rx.y*w,v.z-rx.z*w)}P.needsUpdate=true;s.m.geometry.computeVertexNormals()}}
 }

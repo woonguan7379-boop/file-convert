@@ -58,7 +58,7 @@ const HJ=(n,f,v,r=.05,z=set)=>{if(!C||C.state!=='running')return;hush();const s=
 export const getSet=()=>set;export const setSet=z=>{set=z;try{localStorage.setItem('hitset2',z)}catch{}};
 export const HITS=HIT;
 // ---------- 录好的声音（sfx/ 里的档案）：读得到就用，读不到就用上面合成的 ----------
-const NAMES='sL0 sL1 sL2 sH0 sH1 sH2 aL0 aL1 aL2 aH0 aH1 aH2 bl0 bl1 bl2 cl2 ws0 ws1 ws2 wa0 wa2 dr0 fa0 fa1 fa2 fi0 fi1 fi2 qu0 qu1 qu2 vs0 vs1 vs2 vs3 vs4 vs5 vs6 vs7 vs8 va0 va1 va2 va3 va4 va5 va6 va7 va8 vr0 vr1 vr2 vr3 vr4'.split(' ');
+const NAMES='sL0 sL1 sL2 sH0 sH1 sH2 aL0 aL1 aL2 aH0 aH1 aH2 bl0 bl1 bl2 cl2 ws0 ws1 ws2 wa0 wa2 dr0 fa0 fa1 fa2 fi0 fi1 fi2 qu0 qu1 qu2 vs0 vs1 vs2 vs3 vs4 vs5 vs6 vs7 vs8 va0 va1 va2 va3 va4 va5 va6 va7 va8 vr0 vr1 vr2 vr3 vr4 '.trim().split(' ').concat(['ga','gb','gc','vx'].flatMap(p=>[0,1,2,3,4,5,6,7,8].map(i=>p+i)));
 const raw={},smp={};let got=0;
 const fetchAll=()=>{if(got)return;got=1;for(const n of NAMES)fetch('./sfx/'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{raw[n]=b;decode()}).catch(()=>{})};
 const decode=()=>{if(!C)return;for(const n in raw){const b=raw[n];delete raw[n];C.decodeAudioData(b,o=>{smp[n]=o},()=>{})}};

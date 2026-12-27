@@ -2,7 +2,7 @@
 // 用法：node tools/bake.mjs <UAL2_Standard.glb> <AnimationLibrary_Godot_Standard.glb>
 import fs from 'fs';import * as T from 'three';import {load} from './mocap.mjs';
 const [A,B]=[await load(process.argv[2]),await load(process.argv[3])],D=180/Math.PI,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Y=V(0,1),X=V(1);
-const LIST=[['A',A,'Sword_Regular_A'],['Ar',A,'Sword_Regular_A_Rec'],['B',A,'Sword_Regular_B'],['Br',A,'Sword_Regular_B_Rec'],['C',A,'Sword_Regular_C'],['D',A,'Sword_Dash_RM'],['H',B,'Sword_Attack']];
+const LIST=[['A',A,'Sword_Regular_A'],['Ar',A,'Sword_Regular_A_Rec'],['B',A,'Sword_Regular_B'],['Br',A,'Sword_Regular_B_Rec'],['C',A,'Sword_Regular_C'],['D',A,'Sword_Dash_RM'],['H',B,'Sword_Attack'],['T',A,'TreeChopping_Loop'],['O',A,'OverhandThrow']];
 export const COL=['hz','hy','hx','lean','tw','sd','pt','hp','phi','r','sx','th','roll','rz','ry','rx','lz','ly','lx','ax','ay','az'];
 const near=(v,p,m=360)=>p===undefined?v:v+m*Math.round((p-v)/m),out={};
 for(const[id,L,name]of LIST){const s=L.sample(name),R=L.rest,rows=[];const kY=.955,kA=.585/.615;let p=null;

@@ -1,5 +1,6 @@
 // 两个角色的所有数据。时间单位是帧，60 帧等于 1 秒；距离单位是米
 import {MO,COL} from './mocap.js';
+import {kits} from './kits.js';
 import {MOVES as M,CLASH as C0,REACT as R0,BASE,GUARD} from './moves.js';
 const k=(f,p)=>({f,p});
 // 把旧动作压到格斗游戏的速度，map 是 [旧帧,新帧]
@@ -24,6 +25,7 @@ export const POSE={
 const CS=POSE.sword.crouch,CA=POSE.axe.crouch,AS={rz:-.34,ry:.34,lz:.2,ly:.16},A2={lh:1,lg:.2,...AS};
 const Hs=M.sword.h,Ha=M.axe.h;
 const high=(c,n)=>({...c,keys:c.keys.map(q=>q.p&&q.p.py>0?{...q,p:{...q.p,py:q.p.py*n}}:q)});
+let CHARGE0,MOVES0;
 export const KIT={
  sword:{name:'白笠',col:0xff2a14,col2:0xffb09a,walk:.036,back:.028,jump:.047,stride:.2,rad:.34,
   // 轻：一直按会接三下，突刺、上撩、转身斩
@@ -58,7 +60,10 @@ export const KIT={
   cH:mv({hit:24,end:64,ang:-4,keys:[k(12,{...CA,phi:70,r:.38,th:96,roll:82,yaw:-21,tw:-46,spin:120,lg:.1,hy:.46}),k(24,{...CA,phi:4,r:.52,th:4,roll:82,yaw:-21,tw:10,spin:360,lean:36,hy:.44,lg:.2,lz:.52}),k(32,{...CA,phi:-56,r:.46,th:-66,roll:82,yaw:-19,tw:42,spin:420,lean:32,hy:.46,lg:.1}),k(64,CA)]},{go:.35,dmg:18,p:1,lvl:'low',tr:12,launch:.06,bstun:18,cr:1}),
   jL:mv({hit:11,end:34,ang:-50,keys:[k(6,{...A2,phi:96,r:.34,th:130,tw:-30}),k(11,{...A2,phi:-10,r:.5,th:-20,tw:16,lean:26}),k(18,{...A2,phi:-34,r:.48,th:-44,tw:22,lean:30}),k(34,POSE.axe.fall)]},{act:8,go:0,dmg:8,lvl:'over',tr:4,stun:20,air:1}),
   jH:mv({hit:17,end:44,ang:-70,keys:[k(11,{...A2,phi:122,r:.48,th:172,roll:6,tw:-10,lean:-32,rz:-.5,ry:.6,lz:0,ly:.1}),k(17,{...A2,phi:4,r:.52,th:-6,roll:10,tw:6,lean:34}),k(23,{...A2,phi:-66,r:.46,th:-66,roll:10,tw:14,lean:48}),k(44,POSE.axe.fall)]},{act:6,go:0,dmg:17,p:1,lvl:'over',tr:8,stun:28,kn:.06,re:'crush',air:1})}};
-for(const w in KIT)for(const m of['L','H','cL','cH','jL','jH','S1','S2','U'])[].concat(KIT[w][m]).forEach((d,i)=>{d.id=m+(m==='L'?i+1:'');d.from??=d.hit;d.st=STOP[w][d.p?'H':'L']});
+kits({k,mv,mo,warp,high,POSE,KIT,STOP,CHARGE:(CHARGE0={}),MOVELIST:(MOVES0={})});
+// 角色编号：白笠 bai、铁山 tie
+Object.assign(KIT.sword,{w:'sword'});Object.assign(KIT.axe,{w:'axe',heavy:1});KIT.bai=KIT.sword;KIT.tie=KIT.axe;delete KIT.sword;delete KIT.axe;
+for(const w in KIT)for(const m of['L','H','cL','cH','jL','jH','S1','S2','U'])[].concat(KIT[w][m]).forEach((d,i)=>{d.id=m+(m==='L'?i+1:'');d.from??=d.hit;d.st=d.stop!==4&&w!=='bai'&&w!=='tie'?d.stop:STOP[KIT[w].w][d.p?'H':'L']});
 export const CLASH=C0;
 const sc=(d,end)=>({rel:1,end,keys:d.keys.map((q,i,a)=>({f:i===0?2:i===a.length-1?end:Math.max(3+i,Math.round(q.f*end/d.end)),p:q.p}))});
 export const react=(n,i,end)=>sc(R0[n][i%R0[n].length],end);
@@ -68,7 +73,7 @@ export const DASH={f:{end:17,dist:1.35,keys:[k(4,{hy:.66,lean:32,hz:.12,rz:-.6,r
 // 大招蓄力：身体一直在动，不会整个定住
 export const CHARGE={sword:{end:15,keys:[k(5,{hy:.7,lean:-6,tw:16,phi:70,r:.3,th:60,sx:-.1,rz:-.4,lz:.3}),k(11,{hy:.5,lean:30,tw:-62,phi:-86,r:.4,th:-118,sx:-.1,rz:-.56,lz:.44,hz:-.1}),k(15,{hy:.46,lean:34,tw:-70,phi:-92,r:.38,th:-126,sx:-.1,rz:-.6,lz:.48,hz:-.14})]},
  axe:{end:40,keys:[k(10,{lh:1,lg:.2,hy:.6,lean:26,tw:-20,phi:10,r:.36,th:40}),k(26,{lh:1,lg:.2,hy:.88,lean:-16,tw:-10,phi:112,r:.46,th:150,rz:-.4,lz:.3,lly:.1}),k(40,{lh:1,lg:.2,hy:.54,lean:-14,tw:-16,phi:118,r:.44,th:166,rz:-.46,lz:.36})]}};
-CHARGE.axe.keys.forEach(q=>delete q.p.lly);
+CHARGE.axe.keys.forEach(q=>delete q.p.lly);Object.assign(CHARGE,CHARGE0);
 // 一闪的连斩：每一刀都真的从对手身上穿过去，四种刀路轮流
 export const PASS=[
  [{phi:70,r:.4,th:96,roll:70,tw:-46,lean:26,hy:.6},{phi:0,r:.56,th:4,roll:70,tw:12,lean:30,hy:.56,rz:-.6,lz:.5},{phi:-70,r:.5,th:-84,roll:70,tw:50,lean:22,hy:.58,rz:-.5,lz:.44}],
@@ -76,6 +81,7 @@ export const PASS=[
  [{phi:118,r:.42,th:160,roll:14,tw:-40,lean:-10,hy:.86,ry:.16},{phi:6,r:.56,th:2,roll:14,tw:16,lean:28,hy:.64,rz:-.56,lz:.5},{phi:-64,r:.5,th:-66,roll:14,tw:40,lean:36,hy:.52,rz:-.54,lz:.5}],
  [{phi:-60,r:.42,th:-90,roll:-66,tw:44,lean:24,hy:.56},{phi:0,r:.56,th:-2,roll:-66,tw:-8,lean:28,hy:.56,rz:-.6,lz:.5},{phi:60,r:.5,th:78,roll:-66,tw:-46,lean:18,hy:.6,rz:-.5,lz:.44}]].map(a=>({end:7,keys:[k(2,a[0]),k(4,a[1]),k(7,a[2])]}));
 export const SHEATH={end:34,keys:[k(5,{phi:-60,r:.52,th:-70,roll:60,tw:48,lean:34,hy:.46,rz:-.62,lz:.52}),k(13,{phi:-50,r:.46,th:-54,roll:46,tw:34,lean:22,hy:.52,rz:-.56,lz:.46}),k(22,{phi:40,r:.34,th:40,tw:-8,lean:6,hy:.7,rz:-.42,lz:.34}),k(34,{})]};
-export const MOVELIST={sword:[['连斩','一直点攻击，最后自动接重斩'],['重斩','按住攻击'],['穿雨','技能'],['卷云','拉下或拉后 + 技能'],['一闪','气满，按大招'],['连招 1','攻击 攻击 技能'],['连招 2','攻击 攻击 冲刺 攻击 攻击 技能']],
- axe:[['连劈','一直点攻击，最后自动接跳劈'],['跳劈','按住攻击'],['裂地','技能，对手要跳过'],['旋风','拉下或拉后 + 技能'],['开山','气满，按大招'],['连招 1','攻击 攻击 技能'],['连招 2','攻击 攻击 拉下技能']]};
+export const MOVELIST={bai:[['连斩','一直点攻击，最后自动接重斩'],['重斩','按住攻击'],['穿雨','技能'],['卷云','拉下或拉后 + 技能'],['一闪','气满，按大招'],['连招 1','攻击 攻击 技能'],['连招 2','攻击 攻击 冲刺 攻击 攻击 技能']],
+ tie:[['连劈','一直点攻击，最后自动接跳劈'],['跳劈','按住攻击'],['裂地','技能，对手要跳过'],['旋风','拉下或拉后 + 技能'],['开山','气满，按大招'],['连招 1','攻击 攻击 技能'],['连招 2','攻击 攻击 拉下技能']]};
+Object.assign(MOVELIST,MOVES0);
 export const full=(w,p)=>({...BASE,...GUARD[w],...p});
