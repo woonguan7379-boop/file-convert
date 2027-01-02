@@ -1,5 +1,9 @@
-// 手机震动。安卓直接支持；iPhone 没有开放给网页，只能借用系统开关按钮的那一下轻震（不保证每台都有）
-let on=1,last=0,lb=null;const can=typeof navigator!=='undefined'&&typeof navigator.vibrate==='function',ios=!can&&typeof document!=='undefined'&&/iP(hone|ad|od)/.test(navigator.userAgent);
-if(ios){lb=document.createElement('label');lb.setAttribute('aria-hidden','true');lb.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;lb.append(i);lb.addEventListener('click',e=>e.stopPropagation());document.body.append(lb)}
-export const buzz={ok:can||ios,get on(){return on},set(v){on=v;if(!v&&can)navigator.vibrate(0)},
- go(ms,force){if(!on)return 0;const n=performance.now();if(!force&&n-last<420)return 0;last=n;try{if(can)return navigator.vibrate(ms)?1:0;if(lb){lb.click();return 1}}catch{}return 0}};
+// 手机震动
+//  安卓：网页可以直接震，每撞一下就震
+//  iPhone：苹果不让网页自己震，只有「手指按着系统开关」时拨动开关才会震。所以在盘面上铺一个看不见的开关，按住盘面，每次撞击就拨一下
+import {hapticDrag,hapticTrigger} from './ios-haptics.js';
+let on=1,last=-9e9,drag=null,held=0;const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,can=!ios&&typeof navigator.vibrate==='function';
+export const buzz={ok:can||ios,ios,get on(){return on},get held(){return held},set(v){on=v;if(!v&&can)navigator.vibrate(0)},
+ pad(el,cb){if(!ios)return;drag=hapticDrag(el);el.addEventListener('touchstart',()=>{held=1;cb&&cb()},{passive:true});for(const k of['touchend','touchcancel'])el.addEventListener(k,e=>{if(!e.touches.length)held=0},{passive:true})},
+ tap(els){if(ios)for(const e of els)hapticTrigger(e)},
+ go(ms,force){if(!on)return 0;const n=performance.now();if(!force&&n-last<120)return 0;last=n;try{if(can)return navigator.vibrate(ms)?1:0;if(drag&&held){drag.trigger();return 1}}catch{}return 0}};
