@@ -1,6 +1,6 @@
 // 声音：CC0 的真实录音叠出来的（来源写在 CREDITS.md，做法在 tools/sfx.py）
 const BUF={},NAMES=[...['big','mid'].flatMap(k=>[0,1,2,3,4].map(i=>k+i)),...'ko boom vent ult wall crack pin pop drum go win gift crown'.split(' ')];
-const raw=Object.fromEntries(NAMES.map(n=>[n,fetch('./sfx/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)]));
+const raw=Object.fromEntries(NAMES.map(n=>[n,window.__SFX?Promise.resolve(Uint8Array.from(atob(window.__SFX[n]),c=>c.charCodeAt(0)).buffer):fetch('./sfx/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)]));
 let ac=null,out=null,on=1,last={},lastHit=-9e9,quiet=0,hold=0;const VOL=[0,.4,.85];
 export const snd={
  get ready(){return !!ac&&ac.state==='running'},get on(){return on},

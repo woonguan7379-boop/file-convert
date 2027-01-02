@@ -41,6 +41,6 @@ export function makeTop(type,T0,name,n,css,av){const o=new T.Group(),spin=new T.
  else around(flame,glow,7,.68,.14,(d,i,a)=>{d.rotation.y=a+1.15;d.scale.setScalar(.95)});
  const nt=nameTex(name),nr=new T.Mesh(nameG,new T.MeshStandardMaterial({map:nt,roughness:.35,metalness:.3,emissive:0xffffff,emissiveMap:nt,emissiveIntensity:.75}));nr.position.y=.272;o.add(nr);
  const cc=cv(256,()=>{});drawCap(cc,name,css);const ct=tex(cc,1),cap=new T.Mesh(capG,new T.MeshPhysicalMaterial({map:ct,roughness:.3,clearcoat:1,clearcoatRoughness:.05,emissive:0xffffff,emissiveMap:ct,emissiveIntensity:.28}));cap.position.y=.3;o.add(cap);
- if(av){const im=new Image();im.onload=()=>{try{drawCap(cc,name,css,im);ct.needsUpdate=true}catch{}};im.src=av}
+ if(av){const im=new Image();if(/^https:/.test(av))im.crossOrigin='anonymous';im.onload=()=>{try{drawCap(cc,name,css,im);ct.needsUpdate=true}catch{}};im.src=av}
  const blur=new T.Mesh(disc,new T.MeshBasicMaterial({map:blurOf(),color:T0.col,transparent:true,opacity:.2,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}));blur.position.y=.17;o.add(blur);
  o.add(spin);o.userData={spin,en,glow,blur,cap,nr,T0,kill(){en.dispose();glow.dispose();spin.traverse(q=>q.isInstancedMesh&&q.dispose());nt.dispose();nr.material.dispose();ct.dispose();cap.material.dispose();blur.material.dispose()}};return o}

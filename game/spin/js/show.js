@@ -22,7 +22,7 @@ export class Show{
   if(s==='找我'){const p=this.find(u.id);if(p)this.ev.push({k:'find',q:p});else{const i=this.q.findIndex(v=>v.id===u.id);this.say(i>=0?`${u.name} 排在第 ${i+1} 位`:`${u.name} 还没报名，发 1 就能玩`)}return}
   const c=s.match(/^(冲|撞|守|放)\s*([1-8])?$/);if(!c)return;const p=this.find(u.id);if(this.ph!=='fight'||!p)return;const e=c[1]==='守'?this.sim.block(p):c[1]==='放'?this.sim.fire(p):this.sim.dash(p,c[2]?+c[2]-1:null);if(e&&u.me)this.say(e);if(!e)p.auto=Math.max(p.auto,4)}
  // 礼物：自己在场上就帮自己，不在就帮指定的人，没有指定就帮转速最低的人
- gift(u,g,c=1){const G=GIFTS[g];if(!G)return;if(c>1)for(let i=1;i<Math.min(c,3);i++)this.gift(u,g);const r=this.rec(u);r.x+=2;if(this.ph!=='fight'){this.say(`谢谢 ${u.name} 的${G.n}，荣誉 +2`);this.ev.push({k:'cheer',u,g});return}
+ gift(u,g,c=1,nm){const G0=GIFTS[g];if(!G0)return;const G=nm?{...G0,n:nm}:G0;if(c>1)for(let i=1;i<Math.min(c,3);i++)this.gift(u,g,1,nm);const r=this.rec(u);r.x+=2;if(this.ph!=='fight'){this.say(`谢谢 ${u.name} 的${G.n}，荣誉 +2`);this.ev.push({k:'cheer',u,g});return}
   let p=this.find(u.id);if(!p||!p.alive){const h=this.sim.p[this.help[u.id]];p=h&&h.alive?h:this.sim.live().sort((a,b)=>a.spin-b.spin)[0]}
   const ok=p&&this.sim.gift(p,g);this.say(ok?`${u.name} 的${G.n}　${p.i+1}号${G.d}`:`谢谢 ${u.name} 的${G.n}，这种助力满了，换成荣誉 +2`);this.ev.push({k:'cheer',u,g,q:ok?p:null})}
  like(u,n=1){const p=this.find(u.id);if(p&&p.alive)p.en=Math.min(100,p.en+.6*n)}

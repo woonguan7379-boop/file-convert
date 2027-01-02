@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {TYPES,KEYS,GIFTS,DT,ARENAS} from './sim.js';
 import {Show} from './show.js';
-import {FakeRoom,LiveRoom} from './room.js';
+import {FakeRoom,LiveRoom,GrabRoom} from './room.js';
 import {makeView,SEAT} from './view.js';
 import {snd} from './sound.js';
 import {buzz} from './buzz.js';
@@ -10,8 +10,8 @@ let freeze=0;const QS=new URLSearchParams(location.search),LIVE=QS.get('live')==
 // 广播：重要的话多留一会儿
 let sayT=0;const say=s=>{$('say').textContent=s;$('say').classList.remove('in');void $('say').offsetWidth;$('say').classList.add('in');sayT=3.2};
 const show=new Show(say),view=makeView($('c'),low);
-const chat=(u,s,g,n)=>{const d=el('p',u.me?'me':'');d.append(el('b','',u.name),el('span',g?'g':'',g?'送出 '+GIFTS[g].n+(n>1?' x'+n:''):s));$('chat').append(d);while($('chat').children.length>9)$('chat').firstChild.remove()};
-const on={chat:(u,s)=>{chat(u,s);show.chat(u,s)},gift:(u,g,n)=>{chat(u,'',g,n);show.gift(u,g,n)},like:(u,n)=>show.like(u,n)};
+const chat=(u,s,g,n,nm)=>{const d=el('p',u.me?'me':'');d.append(el('b','',u.name),el('span',g?'g':'',g?'送出 '+(nm||GIFTS[g].n)+(n>1?' x'+n:''):s));$('chat').append(d);while($('chat').children.length>9)$('chat').firstChild.remove()};
+const on={chat:(u,s)=>{chat(u,s);show.chat(u,s)},gift:(u,g,n,nm)=>{chat(u,'',g,n,nm);show.gift(u,g,n,nm)},like:(u,n)=>show.like(u,n)};
 
 // 礼物图案
 const IC={心:'<path d="M12 21C4 15 2 11 2 7.6A5 5 0 0 1 12 6a5 5 0 0 1 10 1.6C22 11 20 15 12 21z" fill="#ff4d7d"/>',花:'<path d="M12 12v10" stroke="#4fae5b" stroke-width="2.4"/><path d="M12 17c4 0 5-2 6-4-4 0-6 1-6 4z" fill="#4fae5b"/><circle cx="12" cy="7.5" r="6" fill="#e3203c"/><path d="M8 7c2 3 6 3 8 0M12 3c-3 3 3 5 0 8" stroke="#8d0c22" stroke-width="1.5" fill="none"/>',糖:'<path d="M12 13v9" stroke="#f5ead8" stroke-width="2.2"/><circle cx="12" cy="8" r="7" fill="#ff7fb5"/><path d="M12 8a2 2 0 0 1 3 2c0 3-6 3-6-2 0-5 8-5 8.5 0" stroke="#fff" stroke-width="1.8" fill="none"/>',鸭:'<path d="M3 14c0 5 4 7 9 7s9-3 9-8c-3 1-5 1-7-1a6 6 0 1 0-9 0c-1 0-2 1-2 2z" fill="#ffcf33"/><circle cx="10" cy="7" r="1.1" fill="#3b2300"/><path d="M13 8h5l-4 2.6z" fill="#ff7a1a"/>',炮:'<path d="M3 21l5-12 7 7z" fill="#ffb02e"/><path d="M5 16l3 3M7 12l5 5" stroke="#d1471f" stroke-width="1.6"/><path d="M14 9c1-3 0-4 2-6M16 11c3-2 4 0 6-2" stroke="#6fd6ff" stroke-width="1.8" fill="none"/><circle cx="20" cy="4" r="1.5" fill="#ff5b8a"/><circle cx="11" cy="4" r="1.3" fill="#8ee04e"/>',车:'<path d="M1 16c0-3 2-4 5-4l4-4h6l3 4c3 0 4 1 4 4v1H1z" fill="#e5252a"/><path d="M8 12l3-2.5h4L17 12z" fill="#bfe9ff"/><circle cx="6.5" cy="17.5" r="2.7" fill="#191512"/><circle cx="18" cy="17.5" r="2.7" fill="#191512"/>'};
@@ -20,8 +20,8 @@ Object.assign(IC,{仙女棒:'<path d="M4 21L14 10" stroke="#f5ead8" stroke-width
 const gifts=()=>{$('gifts').innerHTML=Object.keys(GIFTS).map(k=>`<button data-g="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[GIFTS[k].n]||IC[k]}</svg><b></b><span>${GIFTS[k].d}</span></button>`).join('');for(const b of $('gifts').children)b.children[1].textContent=GIFTS[b.dataset.g].n};
 $('types').innerHTML=KEYS.map(k=>`<button data-t="${k}" style="--c:${TYPES[k].css}"><b>${k}</b><span>${TYPES[k].role}</span><i>${TYPES[k].tip}</i></button>`).join('');
 gifts();
-const room=LIVE?new LiveRoom(on,LIVE,v=>{$('link').textContent=v?'直播间已连接':'连接断了，正在重连…';$('link').classList.toggle('bad',!v)},L=>{for(const g of L||[])if(GIFTS[g.do])GIFTS[g.do].n=String(g.name);gifts()}):new FakeRoom(on,show);
-document.body.classList.toggle('live',!!LIVE);if(!LIVE)$('link').remove();
+let room=LIVE?new LiveRoom(on,LIVE,v=>{$('link').textContent=v?'直播间已连接':'连接断了，正在重连…';$('link').classList.toggle('bad',!v)},L=>{for(const g of L||[])if(GIFTS[g.do])GIFTS[g.do].n=String(g.name);gifts()}):new FakeRoom(on,show);
+document.body.classList.toggle('live',!!LIVE);$('link').hidden=!LIVE;
 // 主播自己加人：写「名字」就帮他报名，写「名字 冲3」就帮他下命令
 $('host').onclick=()=>{$('hf').hidden=!$('hf').hidden;if(!$('hf').hidden)$('hi').focus()};$('hx').onclick=()=>{$('hf').hidden=true;$('hi').blur()};$('hf').onsubmit=e=>{e.preventDefault();const w=$('hi').value.trim().split(/[\s,，、]+/).filter(Boolean),C=/^(1|参赛|退|找我|守|放|[AaBb]|[雷山风刺焰]|[冲撞]\s*[1-8]?|帮[1-8])$/;
  // 「小明 冲3」是帮小明下命令；「小明 阿花 大哥」是三个人一起上场
@@ -94,5 +94,7 @@ function pace(ms){avg=avg*.97+ms*.03;if(avg>24){if(++bad>90&&Q>1){Q=Math.max(1,Q
 function loop(n){requestAnimationFrame(loop);const ms=Math.min(100,n-lt);lt=n;pace(ms);frame(ms/1000)}
 // 开场先选：自己试玩有假观众；开播模式没有任何假对话
 let started=!!LIVE;const begin=demo=>{started=true;snd.unlock();if(!LIVE)room.run=demo?1:0;document.body.classList.toggle('cast',!demo);$('start').hidden=true;$('fake').hidden=!demo||!!LIVE;if(!demo&&!LIVE)for(const k in show.rk)if(/^f\d/.test(k))delete show.rk[k];scene();bt()};
-$('s1').onclick=()=>begin(1);$('s2').onclick=()=>begin(0);$('start').hidden=started;if(!LIVE)room.run=0;
-size();scene();say('发 1 就能上场，不用花钱');Promise.race([document.fonts.load('900 20px "Noto Sans SC"','阿明我'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{size();$('load').remove();window.zt={begin,scene,show,view,room,on,frame,ME,size,setQ:q=>{Q=q;size()}};if(!window.__stop)requestAnimationFrame(n=>{lt=n;loop(n)})});
+// 抖音自动开播：只有下载版（在自己电脑上打开）才连得到小工具
+const PC=!!window.__PC;let hideT=0;const auto=()=>{begin(0);document.body.classList.add('auto');$('link').hidden=false;room=new GrabRoom(on,(s,who)=>{clearTimeout(hideT);const ok=s==='好';$('link').classList.toggle('bad',!ok);$('link').hidden=false;$('link').textContent=ok?'已连上直播间'+(who?'：'+who:''):s==='等直播间'?'小工具连上了。请用浏览器打开你的直播间':'找不到小工具，请先打开它…';if(ok)hideT=setTimeout(()=>{$('link').hidden=true},6000)})};
+$('s0').hidden=!PC;$('s0').onclick=auto;$('s1').onclick=()=>begin(1);$('s2').onclick=()=>begin(0);$('start').hidden=started;if(!LIVE)room.run=0;
+size();scene();say('发 1 就能上场，不用花钱');Promise.race([document.fonts.load('900 20px "Noto Sans SC"','阿明我'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{size();$('load').remove();window.zt={auto,get src(){return room},begin,scene,show,view,room,on,frame,ME,size,setQ:q=>{Q=q;size()}};if(!window.__stop)requestAnimationFrame(n=>{lt=n;loop(n)})});
