@@ -51,15 +51,15 @@ export class Sim{
    if(!this.over){q.spin-=.62*q.T.drain*late*DT*(q.gold>0?.6:1);q.en=Math.min(100,q.en+2.2*DT)}
    const d=hyp(q.x,q.z)||.001,nx=q.x/d,nz=q.z/d,SP=q.T.spd*(q.fast>0?1.4:1);
    // 盘子中间低，会往里滚；自转又会带着它绕圈
-   if(q.dash<=0){const ic=this.A.ice,nx2=ic&&ic.find(v=>this.t<v[0]),W=nx2&&nx2[0]-this.t<2.6&&d>nx2[1]-this.rad(q)-.1;const pull=(ic?1.25:1.5)+(d>this.R-1?2.2:0)+(W?7.5:0);q.vx+=(-nx*pull-nz*q.dir*1.7*SP)*DT;q.vz+=(-nz*pull+nx*q.dir*1.7*SP)*DT;const o=this.near(q,1);if(this.crown&&this.crown.on&&this.crown.own===null&&!this.over){const l=hyp(this.crown.x-q.x,this.crown.z-q.z)||1;q.vx+=(this.crown.x-q.x)/l*2.6*DT;q.vz+=(this.crown.z-q.z)/l*2.6*DT}if(o&&!this.over){const l=hyp(o.x-q.x,o.z-q.z)||1;q.vx+=(o.x-q.x)/l*1.45*SP*DT;q.vz+=(o.z-q.z)/l*1.45*SP*DT}}
-   const sp=hyp(q.vx,q.vz),mx=q.dash>0?11:3.5*SP;if(sp>mx){const k=Math.max(mx/sp,.975);q.vx*=k;q.vz*=k}const fr=this.A.ice?.9988:.997;q.vx*=fr;q.vz*=fr;
+   if(q.dash<=0){const ic=this.A.ice,nx2=ic&&ic.find(v=>this.t<v[0]),W=nx2&&nx2[0]-this.t<2.6&&d>nx2[1]-this.rad(q)-.1;const pull=(ic?1.25:1.5)+(d>this.R-1?2.2:0)+(W?7.5:0);q.vx+=(-nx*pull-nz*q.dir*1.7*SP)*DT;q.vz+=(-nz*pull+nx*q.dir*1.7*SP)*DT;const o=this.near(q,1);if(this.crown&&this.crown.on&&this.crown.own===null&&!this.over){const l=hyp(this.crown.x-q.x,this.crown.z-q.z)||1;q.vx+=(this.crown.x-q.x)/l*2.6*DT;q.vz+=(this.crown.z-q.z)/l*2.6*DT}if(o&&!this.over){const l=hyp(o.x-q.x,o.z-q.z)||1;q.vx+=(o.x-q.x)/l*1.65*SP*DT;q.vz+=(o.z-q.z)/l*1.65*SP*DT}}
+   const sp=hyp(q.vx,q.vz),mx=q.dash>0?11:3.9*SP;if(sp>mx){const k=Math.max(mx/sp,.975);q.vx*=k;q.vz*=k}const fr=this.A.ice?.9988:.997;q.vx*=fr;q.vz*=fr;
    // 大招进行中
    if(q.type==='雷'&&q.hops>0&&(q.hopT-=DT)<=0){const o=this.near(q,1);if(o&&this.live().length>1){this.dash(q,o.i,1);this.e('bolt',{q,o})}q.hops--;q.hopT=.48}
    if(q.y>0||q.vy>0){q.vy-=17*DT;q.y+=q.vy*DT;if(q.y<=0){q.y=0;q.vy=0;q.ult=0;this.e('slam',{q});for(const o of P)if(o.alive&&this.foe(o,q)){const dx=o.x-q.x,dz=o.z-q.z,l=hyp(dx,dz)||1;if(l<2.9){this.area(q,o,13*(1-l/5),dx/l,dz/l,8.5*(1-l/6))}}}}
    if(q.type==='风'&&q.ult>0)for(const o of P)if(o.alive&&this.foe(o,q)){const dx=q.x-o.x,dz=q.z-o.z,l=hyp(dx,dz)||1;if(l<3.1){if(!(o.guard>0)){o.vx+=dx/l*7.5*DT;o.vz+=dz/l*7.5*DT;const s=this.hurt(o,6.5*DT,q);q.spin=Math.min(100,q.spin+s*.55)}}}
    if(q.ult>0&&q.type!=='山'){q.ult-=DT;if(q.ult<=0){q.ult=0;if(q.type==='焰'&&!this.over){this.e('boom',{q});q.spin-=2;for(const o of P)if(o.alive&&this.foe(o,q)){const dx=o.x-q.x,dz=o.z-q.z,l=hyp(dx,dz)||1;if(l<2.7)this.area(q,o,17*(1-l/5.5),dx/l,dz/l,9.5*(1-l/6))}}}}
    // 没人下命令的时候自己打
-   if(!this.over&&(q.auto-=DT)<=0){q.auto=4.6+r()*3.6;const c=r();if(q.en>=100)this.fire(q);else if(c<.7)this.dash(q);else if(c<.85)this.block(q)}
+   if(!this.over&&(q.auto-=DT)<=0){q.auto=3.8+r()*3;const c=r();if(q.en>=100)this.fire(q);else if(c<.7)this.dash(q);else if(c<.85)this.block(q)}
    if(this.over){q.x*=.975;q.z*=.975;q.vx*=.95;q.vz*=.95;q.spin=Math.max(q.spin,60)}q.x+=q.vx*DT;q.z+=q.vz*DT;this.edge(q);if(q.alive&&q.spin<=0&&!this.over)this.die(q,'stop')}
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++)this.bump(P[i],P[j]);
   if(!this.over&&this.t>=LEN){const L=this.live().sort((a,b)=>a.spin-b.spin);while(L.length>1)this.die(L.shift(),'time')}}

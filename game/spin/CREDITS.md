@@ -13,5 +13,3 @@
 - NenadSimic：「Muffled Distant Explosion」 https://opengameart.org/content/muffled-distant-explosion
 
 叠法在 `tools/sfx.py`。
-
-iPhone 震动：`js/ios-haptics.js`，tijn「ios-haptics」3.4.0，MIT 授权。https://github.com/tijnjh/ios-haptics
