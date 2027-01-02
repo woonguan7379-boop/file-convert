@@ -44,31 +44,32 @@ function react(e){const q=e.q;switch(e.k){
  case'seat':{const i=show.seat.indexOf(e.u);if(i<0)break;const t=view.add(e.u,i);if(show.ph==='sign'&&show.t<11.5)F.focus=t;F.ft=1.8;snd.seat();break}
  case'pick':{const i=show.seat.indexOf(e.u);if(i<0)break;view.drop(i);const t=view.add(e.u,i);t.userData.drop=.5;F.focus=t;F.ft=2.2;break}
  case'count':view.arena(show.arena);show.seat.forEach((u,i)=>{if(!view.tops[i])view.add(u,i)});F.focus=null;cd=4;break;
- case'go':$('cd').textContent='';banner('开打','最后还在转的人赢','#ffd98a');snd.go();F.shake=.8;for(const p of show.sim.p)view.ringFx(p.x,p.z,SEAT[p.i],1.4);break;
- case'hit':{const k=Math.min(1,e.v/10),dx=e.b.x-e.a.x,dz=e.b.z-e.a.z,l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l;view.knock(e.a.i,-nx,-nz,e.v);view.knock(e.b.i,nx,nz,e.v);view.spray(e.x,e.z,-nz,nx,3+k*k*50|0,e.big?0xffd68a:0xffa94a,2.6+k*6.5);view.spark(e.x,-.15,e.z,1+k*k*13|0,0xffc873,1.5+k*3,2+k*4);if(k>.35)view.star(e.x,e.z,k>.6?0xffe2b0:0xffb870,.5+k*2.2);view.flash(e.x,e.z,0xffc070,4+20*k);
-  // 越重，停得越久、震得越大
-  if(k>.5){if(k>.75)view.ringFx(e.x,e.z,0xffd9a0,.8+k*1.3,.28);view.smoke(e.x,e.z,2+k*3|0,0x9a8a80,.7);freeze=Math.max(freeze,.025+k*.06);F.shake=Math.max(F.shake,k*.95);F.punch=Math.max(F.punch,k*.8)}snd.hit(e.v);{const my=e.a.id==='me'||e.b.id==='me';const inn=(show.find('me')||{}).alive;if(my)buzz.go(12+k*38|0);else if(k>(inn?.8:.35))buzz.go(8+k*16|0)}break}
- case'rim':view.spray(e.x,e.z,-e.z/5,e.x/5,8+e.v*2|0,0xff8a4a,3.5);view.knock(q.i,-e.x/5,-e.z/5,e.v*.8);if(e.v>6){F.shake=Math.max(F.shake,.45);view.star(e.x*.97,e.z*.97,0xffa060,1.2)}break;
- case'pin':view.star(e.x,e.z,0xfff0b0,1.9);view.spark(e.x,0,e.z,22,0xffd060,5,4);view.ringFx(e.x,e.z,0xffe08a,1.3,.3);view.knock(q.i,q.vx/8,q.vz/8,8);F.shake=Math.max(F.shake,.5);F.punch=Math.max(F.punch,.35);snd.pin();break;
+ case'go':$('cd').textContent='';banner('开打','最后还在转的人赢','#ffd98a');snd.go();F.shake=.8;break;
+ case'hit':{const k=Math.min(1,e.v/10),dx=e.b.x-e.a.x,dz=e.b.z-e.a.z,l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l;view.knock(e.a.i,-nx,-nz,e.v*.7);view.knock(e.b.i,nx,nz,e.v*.7);
+  // 轻碰只有两三点火星；真正的重击才亮一下，而且不会连着亮
+  if(k>.3)view.spray(e.x,e.z,-nz,nx,2+k*k*9|0,0xffb050,2+k*3.4);if(k>.8&&fxOK(.45)){view.star(e.x,e.z,0xffd9a0,2.2);view.flash(e.x,e.z,0xffc070,20);freeze=Math.max(freeze,.06);F.shake=Math.max(F.shake,.7);F.punch=Math.max(F.punch,.7)}snd.hit(e.v);{const my=e.a.id==='me'||e.b.id==='me';const inn=(show.find('me')||{}).alive;if(my)buzz.go(12+k*38|0);else if(k>(inn?.8:.35))buzz.go(8+k*16|0)}break}
+ case'rim':view.knock(q.i,-e.x/5,-e.z/5,e.v*.5);if(e.v>6)view.spray(e.x,e.z,-e.z/5,e.x/5,4,0xff8a4a,2.6);break;
+ case'pin':view.spark(e.x,0,e.z,5,0xffd060,3,3);view.knock(q.i,q.vx/8,q.vz/8,5);snd.pin();break;
  case'warn':break;
- case'vent':view.erupt(e.x,e.z);view.crack(e.x,e.z,0xff5a10,1.7);view.spark(e.x,-.3,e.z,46,0xff7a20,3.5,9);view.smoke(e.x,e.z,5,0x3a2a26,1.5);view.ringFx(e.x,e.z,0xff7a30,2,.4);view.flash(e.x,e.z,0xff6a20,55);F.shake=Math.max(F.shake,.9);snd.vent();break;
+ case'vent':view.erupt(e.x,e.z);view.crack(e.x,e.z,0xff5a10,1.5);view.spark(e.x,-.3,e.z,12,0xff7a20,2.4,7);view.flash(e.x,e.z,0xff6a20,40);F.shake=Math.max(F.shake,.5);snd.vent();break;
  case'crack':view.ice(e.from,e.to);F.shake=1.2;snd.crack();break;
  case'crown0':snd.crown();banner('金冠出现','抢到就会一直回转速','#ffd98a');break;
- case'crown':snd.crown();view.ringFx(q.x,q.z,0xffd060,2,.5);view.spark(q.x,.3,q.z,26,0xffd060,3,5);pop(q.i,e.steal?'抢到了！':'戴上金冠','#ffd98a');break;
+ case'crown':snd.crown();view.ringFx(q.x,q.z,0xffd060,2,.5);view.spark(q.x,.3,q.z,8,0xffd060,2,4);pop(q.i,e.steal?'抢到了！':'戴上金冠','#ffd98a');break;
  case'dash':break;
  case'guard':break;
- case'pop':snd.pop();view.ringFx(q.x,q.z,0xffd27a,1.5);view.spark(q.x,0,q.z,16,0xffe7b0,3);break;
- case'ult':snd.ult();banner(q.T.ult,`${q.i+1}号 ${q.name}`,q.T.css);view.ringFx(q.x,q.z,q.T.col,2.4,.6);view.star(q.x,q.z,q.T.col,3);freeze=.1;F.punch=.9;view.flash(q.x,q.z,q.T.col,26);break;
- case'bolt':view.spark(q.x,0,q.z,16,0x6f9dff,4);view.flash(q.x,q.z,0x5f8fff,22);break;
- case'slam':case'boom':{const c=e.k==='boom'?0xff7a25:0x66e6a0;snd.boom();buzz.go(45);F.shake=1.5;view.ringFx(q.x,q.z,c,3.2,.55);view.ringFx(q.x,q.z,0xffffff,2.1,.35);view.crack(q.x,q.z,c,2.3);view.star(q.x,q.z,c,4.2);view.smoke(q.x,q.z,9,0x6a5f58,1.8);freeze=.12;F.punch=1.3;view.spark(q.x,-.1,q.z,70,c,8,6);view.flash(q.x,q.z,c,48);break}
- case'thorn':view.spark(q.x,0,q.z,10,0xb060ff,4);break;
- case'gift':{const c={心:'#ff8fb0',花:'#ff7f92',糖:'#ffb6d8',鸭:'#ffe06a',炮:'#9fe3ff',车:'#ffd27a'}[e.g];pop(q.i,GIFTS[e.g].d,c);snd.gift();view.ringFx(q.x,q.z,hx(c),1.8,.6);view.spark(q.x,.1,q.z,e.g==='车'?60:22,hx(c),3,7);if(e.g==='车')banner('金身',`${q.i+1}号 ${q.name}`,'#ffd27a');break}
- case'die':snd.out();buzz.go(q.id==='me'?[70,50,110]:e.by&&e.by.id==='me'?[40,30,40]:30,1);snd.speak(e.by?`${e.by.name}把${q.name}${e.why==='out'?'撞下台':'打停了'}`:`${q.name}${e.why==='out'?'掉下去了':'转不动了'}`);F.punch=.9;freeze=Math.max(freeze,.09);view.star(q.x,q.z,0xff9a5a,2.6);view.smoke(q.x,q.z,5,0x8a7a72,1.2);if(e.why==='out'){view.spark(q.x,-.3,q.z,34,0xff6a3a,4,6);F.shake=Math.max(F.shake,.9)}else view.ringFx(q.x,q.z,0x999999,1.4);if(show.sim.live().length===1||e.why==='out'&&show.sim.live().length<4){F.mid=new T.Vector3(q.x,0,q.z);show.slow=.55}break;
+ case'pop':snd.pop();view.spark(q.x,0,q.z,6,0xffe7b0,2.4);break;
+ case'ult':snd.ult();view.ringFx(q.x,q.z,q.T.col,1.9,.5);pop(q.i,q.T.ult,q.T.css);break;
+ case'bolt':view.spark(q.x,0,q.z,4,0x6f9dff,3);break;
+ case'slam':case'boom':{const c=e.k==='boom'?0xff7a25:0x66e6a0;snd.boom();buzz.go(45);fxT=time;F.shake=.9;F.punch=.8;freeze=.07;view.ringFx(q.x,q.z,c,2.9,.5);view.crack(q.x,q.z,c,1.9);view.spark(q.x,-.1,q.z,16,c,5,4);view.flash(q.x,q.z,c,50);break}
+ case'thorn':view.spark(q.x,0,q.z,3,0xb060ff,3);break;
+ case'gift':{const c={心:'#ff8fb0',花:'#ff7f92',糖:'#ffb6d8',鸭:'#ffe06a',炮:'#9fe3ff',车:'#ffd27a'}[e.g];pop(q.i,GIFTS[e.g].d,c);snd.gift();view.ringFx(q.x,q.z,hx(c),1.4,.5);view.spark(q.x,.1,q.z,e.g==='车'?14:6,hx(c),2,5);break}
+ case'die':snd.out();buzz.go(q.id==='me'?[70,50,110]:e.by&&e.by.id==='me'?[40,30,40]:30,1);snd.speak(e.by?`${e.by.name}把${q.name}${e.why==='out'?'撞下台':'打停了'}`:`${q.name}${e.why==='out'?'掉下去了':'转不动了'}`);F.punch=.9;freeze=Math.max(freeze,.09);fxT=time;view.smoke(q.x,q.z,3,0x8a7a72,1);if(e.why==='out'){view.spark(q.x,-.3,q.z,12,0xff6a3a,3,5);F.shake=Math.max(F.shake,.6)}else view.ringFx(q.x,q.z,0x999999,1.4);if(show.sim.live().length===1||e.why==='out'&&show.sim.live().length<4){F.mid=new T.Vector3(q.x,0,q.z);show.slow=.55}break;
  case'wall':snd.wall();F.shake=1;break;
  case'win':snd.win();buzz.go(q.id==='me'?[50,60,50,60,160]:60,1);snd.speak((show.sim.duo?(q.team?'蓝队':'红队')+'获胜，':'')+'冠军，'+q.name,1);break;
  case'find':{const t=tags[q.i].t;t.classList.remove('find');void t.offsetWidth;t.classList.add('find');view.ringFx(q.x,q.z,SEAT[q.i],2.2,.9);break}
  case'cheer':if(!e.q)snd.gift();break;
  case'new':view.clear();F.focus=null;podium(0);$('fade').classList.add('on');requestAnimationFrame(()=>setTimeout(()=>{scene();$('fade').classList.remove('on')},60));break}}
+let fxT=0;const fxOK=gap=>{if(time-fxT<gap)return 0;fxT=time;return 1};
 let cd=0;const scene=()=>{const A=ARENAS[show.arena],L=view.arena(show.arena);if(L)$('stage').style.setProperty('--bg',L.hud);$('an').textContent=show.arena;$('am').textContent=A.mode;$('ar').textContent=A.rule;$('intro').classList.remove('in');void $('intro').offsetWidth;$('intro').classList.add('in')};
 function podium(v){const p=$('pod');p.hidden=!v;if(!v)return;const L=show.last,w=L[0].q;$('pn').textContent=w.name;$('pt').textContent=(show.sim.duo?(w.team?'蓝队获胜　':'红队获胜　'):'')+`${w.i+1}号　${w.type}　打掉 ${w.ko} 个`;$('pl').innerHTML='';L.slice(0,3).forEach((r,i)=>{const d=el('p');d.append(el('em','',['冠','亚','季'][i]),el('b','',r.q.name),el('span','',r.a?`+${r.a} 经验${r.up?'　升级！':''}`:'陪练'));$('pl').append(d)})}
 const v3=new T.Vector3();let hud=0,lastPh='';
@@ -80,7 +81,7 @@ function ui(dt){hud-=dt;const s=show.sim,P=show.ph,fi=P==='fight'||P==='count';
   const tp=show.top();$('rank').textContent=tp.length?'胜场榜　'+tp.map(r=>`${r.n} ${r.w}`).join('　'):'胜场榜　还没有人赢过，你来当第一个';
   const me=show.find('me');$('join').classList.toggle('done',!!me||show.seat.some(v=>v.id==='me')||show.q.some(v=>v.id==='me'));for(const b of $('cmds').children)b.disabled=!(P==='fight'&&me&&me.alive)&&b.dataset.s!=='找我';if(me&&me.alive){const L=s.live().filter(q=>s.foe(q,me));$('c1').textContent='冲'+(L[0]?L[0].i+1:'');$('cmds').children[0].dataset.s='冲'+(L[0]?L[0].i+1:'');$('cu').style.width=me.en+'%';$('c2').textContent='撞 '+(L[0]?L[0].i+1:'')+' 号'}else{$('c2').textContent='撞 3 号';$('c1').textContent='冲3';$('cu').style.width='0'}
   for(const b of $('types').children)b.classList.toggle('on',show.pick.me===b.dataset.t)}
- const pos=[];tags.forEach((g,i)=>{const t=view.tops[i],q=s&&P!=='sign'?s.p[i]:null,vis=t&&t.visible&&P!=='win'&&(!q||q.alive)&&!(t.userData.drop>.3);g.t.hidden=!vis;if(!vis)return;const u=t.userData.u,[x,y]=view.proj(t,.34,v3);pos.push({g,x,y:y-W*.012,i});if(g.nm!==u.name+u.type){g.nm=u.name+u.type;g.n.textContent=i+1;g.b.textContent=[...u.name].slice(0,5).join('');g.u.textContent=u.type;g.t.classList.toggle('me',u.id==='me')}g.t.dataset.tm=show.arena==='戏台'?i%2?'b':'r':'';if(q){g.s.style.width=Math.max(0,q.spin)+'%';g.t.classList.toggle('low',q.spin<20);g.t.classList.toggle('ult',q.en>=100)}else g.s.style.width='100%'});
+ const pos=[];tags.forEach((g,i)=>{const t=view.tops[i],q=s&&P!=='sign'?s.p[i]:null,vis=t&&t.visible&&P!=='win'&&(!q||q.alive)&&!(t.userData.drop>.3);g.t.hidden=!vis;if(!vis)return;const u=t.userData.u,[x,y]=view.proj(t,.34,v3);pos.push({g,x,y:y-W*.012,i});if(g.nm!==u.name+u.type){g.nm=u.name+u.type;g.n.textContent=i+1;g.b.textContent=[...u.name].slice(0,4).join('');g.u.textContent=u.type;g.t.classList.toggle('me',u.id==='me')}g.t.dataset.tm=show.arena==='戏台'?i%2?'b':'r':'';if(q){g.s.style.width=Math.max(0,q.spin)+'%';g.t.classList.toggle('low',q.spin<20);g.t.classList.toggle('ult',q.en>=100)}else g.s.style.width='100%'});
  // 名牌不要叠在一起
  pos.sort((a,b)=>a.y-b.y);const tw=W*.17,th=W*.04;for(let k=0;k<3;k++)for(let i=0;i<pos.length;i++)for(let j=i+1;j<pos.length;j++){const a=pos[i],b=pos[j];if(Math.abs(a.x-b.x)<tw&&Math.abs(a.y-b.y)<th){const o=(th-Math.abs(a.y-b.y))/2;a.y-=o;b.y+=o}}
  for(const p of pos){const g=p.g,x=Math.max(W*.1,Math.min(W*.9,p.x));g.x=g.x===undefined||Math.abs(g.x-x)>W*.2?x:g.x+(x-g.x)*.5;g.y=g.y===undefined||Math.abs(g.y-p.y)>W*.2?p.y:g.y+(p.y-g.y)*.35;g.t.style.transform=`translate(${g.x}px,${g.y}px) translate(-50%,-100%)`}
