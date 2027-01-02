@@ -1,5 +1,5 @@
 // 对战规则。只算数，不画画，所以可以一口气跑几千局来调平衡
-export const HURT=.27,R=5,DT=1/60,LEN=60,N=8;
+export const HURT=.225,R=5,DT=1/60,LEN=60,N=8;
 export const TYPES={
  雷:{k:'雷',role:'强攻',ult:'连环雷闪',tip:'连撞三下',m:1,atk:1.2,def:1.1,drain:1,spd:1.25,col:0x3f7dff,css:'#7ba6ff'},
  山:{k:'山',role:'重甲',ult:'落地震山',tip:'落地震飞',m:1.24,atk:.92,def:1,drain:1.05,spd:.82,col:0x2fa866,css:'#63d697'},
@@ -29,7 +29,7 @@ export class Sim{
   this.p=ps.map((q,i)=>{const a=off+i/ps.length*6.283,T=TYPES[q.type];return{i,team:i%2,id:q.id,av:q.av,name:q.name,type:q.type,T,x:Math.cos(a)*3.6,z:Math.sin(a)*3.6,y:0,vy:0,vx:-Math.sin(a)*4,vz:Math.cos(a)*4,spin:100,en:20+rnd()*15,alive:1,rank:0,ko:0,gift:0,gs:{},cd:0,gd:0,dash:0,tgt:null,guard:0,shield:0,big:0,fast:0,push:0,gold:0,ult:0,hops:0,burn:0,auto:1.5+rnd()*2.5,hit:null,hitT:-9,out:0,dir:rnd()<.5?1:-1}})}
  e(k,o){this.ev.push({k,...o})}
  live(){return this.p.filter(q=>q.alive)}
- rad(q){return .74*(q.big>0?1.25:1)*(q.gold>0?1.12:1)}
+ rad(q){return .86*(q.big>0?1.25:1)*(q.gold>0?1.12:1)}
  mass(q){return q.T.m*(q.big>0?1.3:1)*(q.gold>0?1.2:1)}
  foe(a,b){return a!==b&&!(this.duo&&a.team===b.team)}
  near(q,n){let b=null,d=99;if(this.crown&&this.crown.own!==null&&this.crown.own!==q.i&&!n&&this.rnd()<.5)return this.p[this.crown.own];for(const o of this.p)if(o.alive&&this.foe(o,q)){const k=hyp(o.x-q.x,o.z-q.z)*(n?1:.5+this.rnd());if(k<d){d=k;b=o}}return b}

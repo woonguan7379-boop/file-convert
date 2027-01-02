@@ -35,16 +35,16 @@ const bt=()=>{$('snd').textContent=snd.ready&&snd.on?'声音 开':'声音 关';$
 const tags=Array.from({length:8},(_,i)=>{const t=el('button','tag');t.style.setProperty('--c',SEAT[i]);t.innerHTML='<em></em><b></b><u></u><i><s></s></i>';t.onclick=()=>{snd.unlock();on.chat(ME,'冲'+(i+1))};$('tags').append(t);return{t,n:t.children[0],b:t.children[1],s:t.querySelector('s'),u:t.children[2]}});
 const pops=[];const pop=(i,s,c)=>{const d=el('div','pop',s);if(c)d.style.color=c;$('tags').append(d);pops.push({d,i,t:1.1,y:0})};
 const banner=(a,b,c)=>{const n=$('ban');n.innerHTML='';n.style.setProperty('--c',c);n.append(el('b','',a),el('span','',b));n.classList.remove('in');void n.offsetWidth;n.classList.add('in')};
-let W=0,H=0;function size(){const vw=innerWidth,vh=innerHeight;H=vh;W=Math.min(vw,Math.round(vh*.5625));const s=$('stage');s.style.width=W+'px';s.style.height=H+'px';document.documentElement.style.fontSize=W/54+'px';const u=W/54,bot=$('bottom').offsetHeight||38*u;view.size(W,H,[20.5*u/H,1-bot/H],Q)}addEventListener('resize',size);
+let W=0,H=0;function size(){const vw=innerWidth,vh=innerHeight;H=vh;W=Math.min(vw,Math.round(vh*.5625));const s=$('stage');s.style.width=W+'px';s.style.height=H+'px';document.documentElement.style.fontSize=W/54+'px';const u=W/54,bot=$('bottom').offsetHeight||38*u;view.size(W,H,[17.5*u/H,1-(bot-3.5*u)/H],Q)}addEventListener('resize',size);
 const hx=s=>parseInt(s.slice(1),16),F=view.st;
 function react(e){const q=e.q;switch(e.k){
- case'seat':{const i=show.seat.indexOf(e.u);if(i<0)break;const t=view.add(e.u,i);if(show.ph==='sign'&&show.t<11.5)F.focus=t;F.ft=1.8;if(!/^b\d/.test(e.u.id))snd.speak(e.u.name+'上场');snd.tone(330+i*45,.25,.14,'triangle');break}
+ case'seat':{const i=show.seat.indexOf(e.u);if(i<0)break;const t=view.add(e.u,i);if(show.ph==='sign'&&show.t<11.5)F.focus=t;F.ft=1.8;if(!/^b\d/.test(e.u.id))snd.speak(e.u.name+'上场');snd.seat();break}
  case'pick':{const i=show.seat.indexOf(e.u);if(i<0)break;view.drop(i);const t=view.add(e.u,i);t.userData.drop=.5;F.focus=t;F.ft=2.2;break}
  case'count':view.arena(show.arena);show.seat.forEach((u,i)=>{if(!view.tops[i])view.add(u,i)});F.focus=null;cd=4;break;
  case'go':$('cd').textContent='';banner('开打','最后还在转的人赢','#ffd98a');snd.go();F.shake=.8;for(const p of show.sim.p)view.ringFx(p.x,p.z,SEAT[p.i],1.4);break;
- case'hit':{const k=Math.min(1,e.v/10),dx=e.b.x-e.a.x,dz=e.b.z-e.a.z,l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l;view.knock(e.a.i,-nx,-nz,e.v);view.knock(e.b.i,nx,nz,e.v);view.spray(e.x,e.z,-nz,nx,8+k*k*52|0,e.big?0xffd68a:0xffa94a,2.6+k*6.5);view.spark(e.x,-.15,e.z,3+k*12|0,0xffc873,1.5+k*3,2+k*4);view.star(e.x,e.z,k>.6?0xffe2b0:0xffb870,.7+k*2);view.flash(e.x,e.z,0xffc070,4+20*k);
+ case'hit':{const k=Math.min(1,e.v/10),dx=e.b.x-e.a.x,dz=e.b.z-e.a.z,l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l;view.knock(e.a.i,-nx,-nz,e.v);view.knock(e.b.i,nx,nz,e.v);view.spray(e.x,e.z,-nz,nx,3+k*k*50|0,e.big?0xffd68a:0xffa94a,2.6+k*6.5);view.spark(e.x,-.15,e.z,1+k*k*13|0,0xffc873,1.5+k*3,2+k*4);if(k>.35)view.star(e.x,e.z,k>.6?0xffe2b0:0xffb870,.5+k*2.2);view.flash(e.x,e.z,0xffc070,4+20*k);
   // 越重，停得越久、震得越大
-  if(k>.5){view.ringFx(e.x,e.z,0xffd9a0,.8+k*1.3,.28);view.smoke(e.x,e.z,2+k*3|0,0x9a8a80,.7);freeze=Math.max(freeze,.025+k*.06);F.shake=Math.max(F.shake,k*.95);F.punch=Math.max(F.punch,k*.8)}snd.hit(e.v);break}
+  if(k>.5){if(k>.75)view.ringFx(e.x,e.z,0xffd9a0,.8+k*1.3,.28);view.smoke(e.x,e.z,2+k*3|0,0x9a8a80,.7);freeze=Math.max(freeze,.025+k*.06);F.shake=Math.max(F.shake,k*.95);F.punch=Math.max(F.punch,k*.8)}snd.hit(e.v);break}
  case'rim':view.spray(e.x,e.z,-e.z/5,e.x/5,8+e.v*2|0,0xff8a4a,3.5);view.knock(q.i,-e.x/5,-e.z/5,e.v*.8);if(e.v>6){F.shake=Math.max(F.shake,.45);view.star(e.x*.97,e.z*.97,0xffa060,1.2)}snd.rim(e.v);break;
  case'pin':view.star(e.x,e.z,0xfff0b0,1.9);view.spark(e.x,0,e.z,22,0xffd060,5,4);view.ringFx(e.x,e.z,0xffe08a,1.3,.3);view.knock(q.i,q.vx/8,q.vz/8,8);F.shake=Math.max(F.shake,.5);F.punch=Math.max(F.punch,.35);snd.pin();break;
  case'warn':snd.warn();break;
@@ -53,10 +53,10 @@ function react(e){const q=e.q;switch(e.k){
  case'crown0':snd.crown();banner('金冠出现','抢到就会一直回转速','#ffd98a');break;
  case'crown':snd.crown();view.ringFx(q.x,q.z,0xffd060,2,.5);view.spark(q.x,.3,q.z,26,0xffd060,3,5);pop(q.i,e.steal?'抢到了！':'戴上金冠','#ffd98a');break;
  case'dash':snd.dash();break;
- case'guard':snd.guard();view.ringFx(q.x,q.z,0x6fe8ff,1.3);pop(q.i,'开盾','#9ff1ff');break;
- case'pop':snd.pop();view.ringFx(q.x,q.z,0xffd27a,1.5);view.spark(q.x,0,q.z,16,0xffe7b0,3);pop(q.i,'挡住','#ffe7b0');break;
+ case'guard':snd.guard();break;
+ case'pop':snd.pop();view.ringFx(q.x,q.z,0xffd27a,1.5);view.spark(q.x,0,q.z,16,0xffe7b0,3);break;
  case'ult':snd.ult();banner(q.T.ult,`${q.i+1}号 ${q.name}`,q.T.css);view.ringFx(q.x,q.z,q.T.col,2.4,.6);view.star(q.x,q.z,q.T.col,3);freeze=.1;F.punch=.9;snd.speak(q.name+'，'+q.T.ult);view.flash(q.x,q.z,q.T.col,26);break;
- case'bolt':view.spark(q.x,0,q.z,16,0x6f9dff,4);view.flash(q.x,q.z,0x5f8fff,22);snd.tone(1900,.14,.12,'sawtooth',300);break;
+ case'bolt':view.spark(q.x,0,q.z,16,0x6f9dff,4);view.flash(q.x,q.z,0x5f8fff,22);snd.bolt();break;
  case'slam':case'boom':{const c=e.k==='boom'?0xff7a25:0x66e6a0;snd.boom();F.shake=1.5;view.ringFx(q.x,q.z,c,3.2,.55);view.ringFx(q.x,q.z,0xffffff,2.1,.35);view.crack(q.x,q.z,c,2.3);view.star(q.x,q.z,c,4.2);view.smoke(q.x,q.z,9,0x6a5f58,1.8);freeze=.12;F.punch=1.3;view.spark(q.x,-.1,q.z,70,c,8,6);view.flash(q.x,q.z,c,48);break}
  case'thorn':view.spark(q.x,0,q.z,10,0xb060ff,4);break;
  case'gift':{const c={心:'#ff8fb0',花:'#ff7f92',糖:'#ffb6d8',鸭:'#ffe06a',炮:'#9fe3ff',车:'#ffd27a'}[e.g];pop(q.i,GIFTS[e.g].d,c);snd.gift();view.ringFx(q.x,q.z,hx(c),1.8,.6);view.spark(q.x,.1,q.z,e.g==='车'?60:22,hx(c),3,7);if(e.g==='车')banner('金身',`${q.i+1}号 ${q.name}`,'#ffd27a');break}
@@ -77,9 +77,9 @@ function ui(dt){hud-=dt;const s=show.sim,P=show.ph,fi=P==='fight'||P==='count';
   const tp=show.top();$('rank').textContent=tp.length?'胜场榜　'+tp.map(r=>`${r.n} ${r.w}`).join('　'):'胜场榜　还没有人赢过，你来当第一个';
   const me=show.find('me');$('join').classList.toggle('done',!!me||show.seat.some(v=>v.id==='me')||show.q.some(v=>v.id==='me'));for(const b of $('cmds').children)b.disabled=!(P==='fight'&&me&&me.alive)&&b.dataset.s!=='找我';if(me&&me.alive){const L=s.live().filter(q=>s.foe(q,me));$('c1').textContent='冲'+(L[0]?L[0].i+1:'');$('cmds').children[0].dataset.s='冲'+(L[0]?L[0].i+1:'');$('cu').style.width=me.en+'%';$('c2').textContent='撞 '+(L[0]?L[0].i+1:'')+' 号'}else{$('c2').textContent='撞 3 号';$('c1').textContent='冲3';$('cu').style.width='0'}
   for(const b of $('types').children)b.classList.toggle('on',show.pick.me===b.dataset.t)}
- const pos=[];tags.forEach((g,i)=>{const t=view.tops[i],q=s&&P!=='sign'?s.p[i]:null,vis=t&&t.visible&&P!=='win'&&(!q||q.alive)&&!(t.userData.drop>.3);g.t.hidden=!vis;if(!vis)return;const u=t.userData.u,[x,y]=view.proj(t,.5,v3);pos.push({g,x,y:y-W*.012,i});if(g.nm!==u.name+u.type){g.nm=u.name+u.type;g.n.textContent=i+1;g.b.textContent=[...u.name].slice(0,4).join('');g.u.textContent=u.type;g.t.classList.toggle('me',u.id==='me')}g.t.dataset.tm=show.arena==='戏台'?i%2?'b':'r':'';if(q){g.s.style.width=Math.max(0,q.spin)+'%';g.t.classList.toggle('low',q.spin<20);g.t.classList.toggle('ult',q.en>=100)}else g.s.style.width='100%'});
+ const pos=[];tags.forEach((g,i)=>{const t=view.tops[i],q=s&&P!=='sign'?s.p[i]:null,vis=t&&t.visible&&P!=='win'&&(!q||q.alive)&&!(t.userData.drop>.3);g.t.hidden=!vis;if(!vis)return;const u=t.userData.u,[x,y]=view.proj(t,.34,v3);pos.push({g,x,y:y-W*.012,i});if(g.nm!==u.name+u.type){g.nm=u.name+u.type;g.n.textContent=i+1;g.b.textContent=[...u.name].slice(0,5).join('');g.u.textContent=u.type;g.t.classList.toggle('me',u.id==='me')}g.t.dataset.tm=show.arena==='戏台'?i%2?'b':'r':'';if(q){g.s.style.width=Math.max(0,q.spin)+'%';g.t.classList.toggle('low',q.spin<20);g.t.classList.toggle('ult',q.en>=100)}else g.s.style.width='100%'});
  // 名牌不要叠在一起
- pos.sort((a,b)=>a.y-b.y);const tw=W*.16,th=W*.048;for(let k=0;k<3;k++)for(let i=0;i<pos.length;i++)for(let j=i+1;j<pos.length;j++){const a=pos[i],b=pos[j];if(Math.abs(a.x-b.x)<tw&&Math.abs(a.y-b.y)<th){const o=(th-Math.abs(a.y-b.y))/2;a.y-=o;b.y+=o}}
+ pos.sort((a,b)=>a.y-b.y);const tw=W*.17,th=W*.04;for(let k=0;k<3;k++)for(let i=0;i<pos.length;i++)for(let j=i+1;j<pos.length;j++){const a=pos[i],b=pos[j];if(Math.abs(a.x-b.x)<tw&&Math.abs(a.y-b.y)<th){const o=(th-Math.abs(a.y-b.y))/2;a.y-=o;b.y+=o}}
  for(const p of pos){const g=p.g,x=Math.max(W*.1,Math.min(W*.9,p.x));g.x=g.x===undefined||Math.abs(g.x-x)>W*.2?x:g.x+(x-g.x)*.5;g.y=g.y===undefined||Math.abs(g.y-p.y)>W*.2?p.y:g.y+(p.y-g.y)*.35;g.t.style.transform=`translate(${g.x}px,${g.y}px) translate(-50%,-100%)`}
  for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.t-=dt;if(p.t<=0||!view.tops[p.i]){p.d.remove();pops.splice(i,1);continue}const[x,y]=view.proj(view.tops[p.i],.2,v3);p.d.style.transform=`translate(${x}px,${y-(1.1-p.t)*W*.09}px) translate(-50%,-50%)`;p.d.style.opacity=Math.min(1,p.t*2.5)}
  if(F.focus&&P==='sign'&&(F.ft-=dt)<=0)F.focus=null}
