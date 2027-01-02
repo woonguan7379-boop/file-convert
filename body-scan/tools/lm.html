@@ -1,0 +1,11 @@
+<script type="module">
+import * as L from '/v/vision_bundle.mjs';
+const b=new Uint8Array(await(await fetch('/v/pose_landmarker_full.task')).arrayBuffer());
+const p=await L.PoseLandmarker.createFromOptions({wasmLoaderPath:'/v/vision_wasm_internal.js',wasmBinaryPath:'/v/vision_wasm_internal.wasm'},{baseOptions:{modelAssetBuffer:b,delegate:'CPU'},runningMode:'IMAGE',numPoses:1});
+window.run=async(u)=>{const i=new Image();i.src=u;await i.decode();const c=document.createElement('canvas');c.width=540;c.height=720;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,540,720);
+ const t=document.createElement('canvas');t.width=540;t.height=720;const q=t.getContext('2d',{willReadFrequently:true});q.drawImage(i,0,0,540,720);const d=q.getImageData(0,0,540,720);for(let k=0;k<d.data.length;k+=4){const on=d.data[k]>127;d.data[k]=on?190:225;d.data[k+1]=on?140:225;d.data[k+2]=on?115:225;d.data[k+3]=255}g.putImageData(d,0,0);
+ const r=p.detect(c);return r.landmarks[0]?r.landmarks[0].map(a=>[+a.x.toFixed(4),+a.y.toFixed(4),+a.visibility.toFixed(2)]):null};
+import * as C from '/core.js';
+window.feat=async u=>{const l=await run(u);if(!l)return null;const i=new Image();i.src=u;await i.decode();const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,0,0);const d=g.getImageData(0,0,c.width,c.height).data,m=new Uint8Array(c.width*c.height);for(let k=0;k<m.length;k++)m[k]=d[k*4]>127?1:0;const q=C.measure(C.largest(m,c.width,c.height).mask,c.width,c.height,l);return q.ok?{full:q.full,side:q.side,torso:q.torso,body:q.body}:{why:q.why}};
+window.ok=1;
+</script>

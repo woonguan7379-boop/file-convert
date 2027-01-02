@@ -2,10 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<!-- 只准连本站：封掉 MediaPipe 自带的使用统计上报，照片和数据都出不去 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>AI 体重机</title>
-<meta name="description" content="拍两张照片，让 AI 猜你的体重和体脂。照片只在你的手机里处理，不上传。">
-<meta property="og:title" content="AI 体重机：拍两张照，猜你几公斤">
+<meta name="description" content="放一张照片，让 AI 猜你的体重和体脂。照片只在你的手机里处理，不上传。">
+<meta property="og:title" content="AI 体重机：放一张照片，猜你几公斤">
 <meta property="og:description" content="猜完再站上真的体重机，看它准不准。照片不上传。">
 <meta name="theme-color" content="#f6b3c2">
 <style>
@@ -29,26 +31,27 @@ section{background:var(--white);border-radius:28px;padding:20px 18px;margin-top:
 .seg input{position:absolute;opacity:0}
 .seg span{display:grid;place-items:center;height:48px;border-radius:14px;border:2px solid var(--line);cursor:pointer}
 .seg input:checked+span{background:var(--ink);border-color:var(--ink);color:#fff}
-.seg input:focus-visible+span,button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.seg input:focus-visible+span,button:focus-visible,.drop:focus-within,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .field{margin-bottom:16px}
 .field>label,.lab{display:block;margin-bottom:6px;font-weight:600}
 .num{display:flex;align-items:center;gap:10px}
 input[type=number]{width:100%;height:50px;font-family:inherit;font-size:20px;font-weight:600;padding:0 14px;border:2px solid var(--line);border-radius:14px;color:inherit;background:#fff}
-.slots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.pic{position:relative;aspect-ratio:3/4;border-radius:18px;background:#e7efec;overflow:hidden;display:grid;place-items:center}
-.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pic svg{height:82%;fill:#9db8b0}
-.slots h3{font-size:16px;margin:0 0 6px}
-button,.btn{display:grid;place-items:center;width:100%;min-height:46px;border:0;border-radius:14px;font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;cursor:pointer;background:#e7efec;color:var(--ink);padding:0 10px;margin-top:8px;position:relative}
-.btn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer}
+.drop{position:relative;display:grid;place-items:center;align-content:center;gap:6px;min-height:250px;border-radius:20px;background:var(--red);color:#fff;text-align:center;padding:20px;cursor:pointer;overflow:hidden}
+.drop svg{height:96px;fill:#fff}
+.drop b{font-size:28px;line-height:1.2}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.drop.over{background:#b92a1f}
+.drop.busy{pointer-events:none;opacity:.6}
+button{display:grid;place-items:center;width:100%;min-height:48px;border:0;border-radius:14px;font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;cursor:pointer;background:#e7efec;color:var(--ink);padding:0 10px;margin-top:8px}
 button.main{background:var(--red);color:#fff;min-height:58px;font-size:20px;border-radius:18px}
-button:disabled{opacity:.45;cursor:default}
-.tips{padding-left:20px;margin:16px 0}
 .check{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;cursor:pointer}
 .check input{width:24px;height:24px;flex:none;accent-color:var(--red);margin:0}
 #msg{margin:12px 0 0;font-weight:600}
 #msg.err{color:#b3170c}
 progress{width:100%;height:10px;accent-color:var(--red);margin-top:10px}
+.tune{background:#e7efec;border-radius:20px;padding:16px;margin-bottom:20px}
+.tune .row{display:grid;grid-template-columns:1fr 1.25fr;gap:10px;align-items:center}
+.tune p{margin:10px 0 0;font-size:15px}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;margin:0 0 18px}
 .facts dt{color:var(--soft);font-size:15px}
 .facts dd{margin:0;font-size:30px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums}
@@ -59,56 +62,44 @@ progress{width:100%;height:10px;accent-color:var(--red);margin-top:10px}
 #verdict{font-size:20px;font-weight:700;margin:14px 0 0}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);font-weight:400}th{color:var(--soft);font-size:14px}
-#cam{position:fixed;inset:0;background:#000;color:#fff;z-index:9;overflow:hidden}
-#cam video{width:100%;height:100%;object-fit:contain}
-#cam .top{position:absolute;inset:calc(14px + env(safe-area-inset-top)) 16px auto;text-align:center;font-weight:600;text-shadow:0 1px 6px #000}
-#cam .guide{position:absolute;inset:12% 0 18%;margin:auto;height:70%;width:100%;fill:none;stroke:#fff;stroke-width:.6;stroke-dasharray:2 1.5;opacity:.75}
-#count{position:absolute;inset:0;display:grid;place-items:center;font-size:180px;font-weight:700;text-shadow:0 4px 30px #000}
-#cam .bar{position:absolute;inset:auto 12px calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px}
 @media(max-width:350px){.read b{font-size:52px}}
 </style>
 </head>
 <body>
 <main>
 <h1>AI 体重机</h1>
-<p>拍两张照，猜你几公斤。照片只在这台手机里处理，不上传。</p>
+<p>放一张照片，猜你几公斤。照片只在这台手机里处理，不上传。</p>
 
 <div class="scale">
   <div class="window"><canvas id="dial" aria-hidden="true"></canvas></div>
   <div class="read" aria-live="polite"><b id="kg">0.0</b><span>kg</span></div>
-  <p id="range">站上来吧</p>
+  <p id="range">放照片，站上来</p>
 </div>
 
 <section id="form">
-  <div class="field"><span class="lab" id="sexl">生理性别（影响计算公式）</span>
-    <div class="seg" role="radiogroup" aria-labelledby="sexl">
-      <label><input type="radio" name="sex" id="sexF" value="f"><span>女</span></label>
-      <label><input type="radio" name="sex" id="sexM" value="m"><span>男</span></label>
-    </div></div>
-  <div class="field"><label for="height">身高</label>
-    <div class="num"><input type="number" id="height" inputmode="decimal" min="130" max="220" step="0.1" placeholder="例如 168"><span>cm</span></div></div>
-  <div class="slots">
-    <div><h3>正面</h3><div class="pic" id="picF"><svg viewBox="0 0 60 100" aria-hidden="true"><path d="M30 2a7 7 0 0 1 4 13l1 4 9 3 12 30-4 2-12-22-1 16 3 48h-7l-4-40h-2l-4 40h-7l3-48-1-16L8 54l-4-2 12-30 9-3 1-4a7 7 0 0 1 4-13z"/></svg></div>
-      <button type="button" data-cam="front">自拍倒数</button><label class="btn">选照片<input type="file" accept="image/*" id="fileF" aria-label="选正面照片"></label></div>
-    <div><h3>侧面</h3><div class="pic" id="picS"><svg viewBox="0 0 60 100" aria-hidden="true"><path d="M31 2c5 0 7 4 7 8l2 2-2 1c0 4-3 4-5 4l1 4c5 4 6 10 5 17l-1 14-2 20-1 20 7 4v2H29l-1-4 1-20-3-18c-2-8 1-12-1-18-1-8 0-14 3-18l-1-5c-4-5-2-13 4-13z"/></svg></div>
-      <button type="button" data-cam="side">自拍倒数</button><label class="btn">选照片<input type="file" accept="image/*" id="fileS" aria-label="选侧面照片"></label></div>
-  </div>
-  <ul class="tips">
-    <li>光脚，头到脚都要入镜，手机放腰部高度，离 2.5 米左右</li>
-    <li>穿贴身衣服，长发扎起来。衣服越宽松，猜得越重</li>
-    <li>正面：手臂张开，不碰身体，双脚打开</li>
-    <li>侧面：手自然放下，画面里只有你一个人</li>
-  </ul>
-  <label class="check"><input type="checkbox" id="adult"><span>照片里的人满 18 岁，而且同意拿来玩</span></label>
-  <button type="button" class="main" id="go">开始猜</button>
+  <label class="drop" id="drop">
+    <svg viewBox="0 0 60 100" aria-hidden="true"><path d="M30 2a7 7 0 0 1 4 13l1 4 9 3 12 30-4 2-12-22-1 16 3 48h-7l-4-40h-2l-4 40h-7l3-48-1-16L8 54l-4-2 12-30 9-3 1-4a7 7 0 0 1 4-13z"/></svg>
+    <b>放一张照片</b><span>站着、坐着都行，至少拍到腰</span>
+    <input type="file" accept="image/*" id="file" aria-label="放一张照片">
+  </label>
   <progress id="bar" max="1" value="0" hidden aria-label="进度"></progress>
   <p id="msg" role="status" hidden></p>
+  <p class="note">只放已满 18 岁、而且同意一起玩的人的照片。</p>
 </section>
 
 <section id="result" hidden>
-  <h2>AI 看到的你</h2>
+  <div class="tune">
+    <div class="row">
+      <div class="seg" role="radiogroup" aria-label="生理性别">
+        <label><input type="radio" name="sex" id="sexF"><span>女</span></label>
+        <label><input type="radio" name="sex" id="sexM"><span>男</span></label>
+      </div>
+      <div class="num"><input type="number" id="height" inputmode="decimal" min="130" max="220" step="0.1" placeholder="身高" aria-label="身高（厘米）"><span>cm</span></div>
+    </div>
+    <p id="basis" role="status"></p>
+  </div>
   <p id="warn" hidden></p>
-  <canvas id="shape" role="img" aria-label="正面和侧面的身体轮廓，标出腰和臀的位置"></canvas>
+  <canvas id="shape" role="img" aria-label="照片里的身体轮廓，标出量宽度的位置"></canvas>
   <dl class="facts">
     <div><dt>体脂率</dt><dd id="fat"></dd></div>
     <div><dt>BMI</dt><dd id="bmi"></dd></div>
@@ -120,9 +111,8 @@ th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);font-w
     <p id="verdict" role="status" hidden></p></div>
   <label class="check"><input type="checkbox" id="hideKg"><span>分享图里不显示体重和体脂数字</span></label>
   <button type="button" class="main" id="share">分享结果图</button>
-  <button type="button" id="redo">再拍一次</button>
-  <button type="button" id="again">换个人玩</button>
-  <p class="note">娱乐用途，不是医疗或健康判断。体重范围来自没参与训练的真人测试，约七成的人落在这个范围内。体脂用腰围和身高的公式推算，只供参考。</p>
+  <button type="button" id="again">再放一张</button>
+  <p class="note">娱乐用途，不是医疗或健康判断。范围来自没参与训练的真人轮廓测试，约七成的人落在里面。宽松衣服会猜得偏重。体脂用公式推算，只供参考。</p>
 </section>
 
 <section id="hist" hidden>
@@ -132,19 +122,10 @@ th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);font-w
 </section>
 </main>
 
-<div id="cam" hidden role="dialog" aria-label="倒数自拍">
-  <video id="video" playsinline muted autoplay></video>
-  <svg class="guide" viewBox="0 0 60 100" aria-hidden="true"><rect x="4" y="1" width="52" height="98" rx="4"/></svg>
-  <div class="top" id="camTip"></div><div id="count" aria-live="assertive"></div>
-  <div class="bar"><button type="button" id="camX">取消</button><button type="button" id="camGo" class="main">10 秒后拍</button><button type="button" id="camFlip">换镜头</button></div>
-</div>
-
 <script type="module">
-import { largest, frontFeatures, sideFeatures, predict } from './core.js';
+import { largest, measure, predict } from './core.js';
 const $ = id => document.getElementById(id);
-const ERR = 0.08; // testB（真实环境、未参与训练）约 68% 的人误差在 ±8% 内
 const MAX = 960;
-const photos = { front: null, side: null };
 let engine = null, last = null, busy = false;
 
 /* ---------- 表盘 ---------- */
@@ -198,54 +179,14 @@ async function toCanvas(blob) {
     return c;
   } finally { URL.revokeObjectURL(url); }
 }
-function setPhoto(kind, c) {
-  photos[kind] = c;
-  const box = $(kind === 'front' ? 'picF' : 'picS'); box.querySelector('img')?.remove();
-  if (c) { const i = new Image(); i.alt = kind === 'front' ? '正面照片' : '侧面照片'; i.src = c.toDataURL('image/jpeg', .8); box.append(i); }
-}
-for (const [id, kind] of [['fileF', 'front'], ['fileS', 'side']]) $(id).addEventListener('change', async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { setPhoto(kind, await toCanvas(f)); say(''); } catch (x) { say(x instanceof Hint ? x.message : '读取照片失败，请再试一次。', true); }
+$('file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) guess(f); });
+// 一点开选照片就先下载 AI，选完差不多就好了
+$('file').addEventListener('click', () => load().catch(() => {}));
+for (const n of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(n, e => {
+  e.preventDefault(); $('drop').classList.toggle('over', n === 'dragover');
+  if (n === 'drop' && e.dataTransfer.files[0]) guess(e.dataTransfer.files[0]);
 });
-
-/* ---------- 倒数自拍 ---------- */
-let stream = null, facing = 'user', camKind = 'front', timer = 0, audio = null, camTicket = 0;
-function beep(f, ms) {
-  try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = f; g.gain.value = .25; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + ms / 1000); } catch {}
-}
-const stopStream = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; };
-function closeCam() { camTicket++; clearInterval(timer); stopStream(); $('cam').hidden = true; $('count').textContent = ''; }
-async function openCam(kind) {
-  camKind = kind; clearInterval(timer); $('count').textContent = ''; stopStream();
-  const ticket = ++camTicket;
-  $('camTip').textContent = kind === 'front' ? '正面：手臂张开，头到脚都要在框里' : '侧面：转身 90 度，手自然放下';
-  $('cam').hidden = false; $('camGo').disabled = true;
-  try {
-    if (!navigator.mediaDevices?.getUserMedia) throw 0;
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    if (ticket !== camTicket) { s.getTracks().forEach(t => t.stop()); return; }
-    stream = s; $('video').srcObject = s; await $('video').play(); $('camGo').disabled = false;
-  } catch {
-    if (ticket !== camTicket) return;
-    closeCam(); say('打不开相机。请允许相机权限，或者用「选照片」。如果你在微信里打开，请改用浏览器。', true);
-  }
-}
-document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => openCam(b.dataset.cam));
-$('camX').onclick = closeCam;
-$('camFlip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; openCam(camKind); };
-$('camGo').onclick = () => {
-  let n = 10; $('camGo').disabled = true; $('count').textContent = n; beep(660, 90);
-  timer = setInterval(() => {
-    n--; if (n > 0) { $('count').textContent = n; beep(n <= 3 ? 990 : 660, 90); return; }
-    clearInterval(timer); beep(1320, 400);
-    const v = $('video'), s = Math.min(1, MAX / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
-    c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
-    c.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, c.width, c.height);
-    setPhoto(camKind, c); say('');
-    if (camKind === 'front' && !photos.side) { openCam('side'); } else closeCam();
-  }, 1000);
-};
+addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f && !$('form').hidden) guess(f); });
 
 /* ---------- AI ---------- */
 async function bytes(url, size, on) {
@@ -254,95 +195,83 @@ async function bytes(url, size, on) {
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; on(Math.min(1, n / size)); }
   const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
 }
-async function load() {
-  if (engine) return engine;
+let loading = null;
+const load = () => loading ??= boot().catch(e => { loading = null; throw e; });
+async function boot() {
   const bar = $('bar'); let a = 0, b = 0;
-  const up = () => { bar.value = (a * 13.8 + b * 9.4) / 23.2; say(`第一次要下载 AI，${Math.round(bar.value * 100)}%`); };
+  const up = () => { bar.value = (a * 13.8 + b * 9.4) / 23.2; if (busy) { bar.hidden = false; say(`第一次要下载 AI，${Math.round(bar.value * 100)}%`); } };
   const [model, lib, wasm, task] = await Promise.all([
     fetch('model.json').then(r => { if (!r.ok) throw new Error('model'); return r.json(); }), import('./vendor/vision_bundle.mjs'),
     bytes('vendor/vision_wasm_internal.wasm', 13793926, p => { a = p; up(); }), bytes('vendor/pose_landmarker_full.task', 9398198, p => { b = p; up(); })]);
   const wurl = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
   const pose = await lib.PoseLandmarker.createFromOptions(
     { wasmLoaderPath: new URL('vendor/vision_wasm_internal.js', location.href).href, wasmBinaryPath: wurl },
-    { baseOptions: { modelAssetBuffer: task, delegate: 'CPU' }, runningMode: 'IMAGE', numPoses: 2, outputSegmentationMasks: true });
+    { baseOptions: { modelAssetBuffer: task, delegate: 'CPU' }, runningMode: 'IMAGE', numPoses: 4, outputSegmentationMasks: true });
   return engine = { model, pose };
 }
-function look(c, kind) {
-  const name = kind === 'front' ? '正面' : '侧面', w = c.width, h = c.height;
-  const r = engine.pose.detect(c);
+const WHY = {
+  none: '照片里找不到人。换一张清楚一点、拍到上半身的。', crop: '照片只拍到上面一点。换一张至少拍到腰的。',
+  small: '照片里的人太小了。换一张近一点的。', lying: '躺着或弯腰的看不准。换一张站着或坐直的。', mask: '身体被挡住太多。换一张没被东西挡住的。'
+};
+function look(c) {
+  const w = c.width, h = c.height, r = engine.pose.detect(c);
   try {
-    if (!r.landmarks.length) throw new Hint(`${name}照片里找不到人。换个干净背景，全身入镜再试。`);
-    const size = l => { const y = l.map(p => p.y); return Math.max(...y) - Math.min(...y); };
-    if (r.landmarks.length > 1 && Math.min(...r.landmarks.map(size)) > .5 * Math.max(...r.landmarks.map(size))) throw new Hint(`${name}照片里不止一个人，请单独拍。`);
-    const l = r.landmarks[0], f = r.segmentationMasks[0], raw = f.getAsFloat32Array();
+    if (!r.landmarks.length) throw new Hint(WHY.none);
+    // 合照就看最大的那个人
+    const size = l => Math.hypot((l[11].x + l[12].x - l[23].x - l[24].x) * w, (l[11].y + l[12].y - l[23].y - l[24].y) * h);
+    const k = r.landmarks.map(size).reduce((b, v, i, a) => v > a[b] ? i : b, 0), f = r.segmentationMasks[k], raw = f.getAsFloat32Array();
     if (f.width !== w || f.height !== h) throw new Error('mask size');
     const m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = raw[i] > .5 ? 1 : 0;
-    const big = largest(m, w, h);
-    if (big.area < w * h * .015) throw new Hint(`${name}照片里的人太小，走近一点再拍。`);
-    const feat = (kind === 'front' ? frontFeatures : sideFeatures)(big, w, h), b = feat.bounds;
-    if (b.top <= 2 || b.bottom >= h - 2 || [0, 27, 28].some(i => l[i].y < 0 || l[i].y > 1)) throw new Hint(`${name}照片没拍到全身，头顶和脚底都要留一点空位。`);
-    if (b.H < h * .3) throw new Hint(`${name}照片里的人太小，走近一点再拍。`);
-    const shoulder = Math.abs(l[11].x - l[12].x) * w / b.H, standing = (l[27].y + l[28].y - l[11].y - l[12].y) / 2 * h / b.H;
-    if (standing < .6) throw new Hint(`${name}照片要站直，不能坐着或蹲下。`);
-    if (kind === 'front' && shoulder < .13) throw new Hint('正面照片看起来像侧面，请面对镜头再拍一张。');
-    if (kind === 'side' && shoulder > .13) throw new Hint('侧面照片看起来像正面，请转 90 度再拍一张。');
-    if (Math.abs(l[27].x - l[28].x) * w > b.H * .4) throw new Hint(`${name}照片双脚打得太开，站到与肩同宽就好。`);
-    if (b.right - b.left > b.H * 1.05 || [[15, 11], [16, 12]].some(([a, s]) => (l[a].y - l[s].y) * h < b.H * .05)) throw new Hint(`${name}照片手抬得太高，手要放到肩膀以下。`);
-    let armsIn = false;
-    if (kind === 'front') armsIn = [13, 14].some(i => { const s = feat.spans[Math.max(0, Math.min(63, Math.floor((l[i].y * h - b.top) / b.H * 64)))]; return s && l[i].x * w >= s[0] && l[i].x * w <= s[1]; });
-    return { feat, mask: big.mask, w, h, armsIn };
+    const big = largest(m, w, h); if (big.area < w * h * .01) throw new Hint(WHY.small);
+    const q = measure(big.mask, w, h, r.landmarks[k].map(p => [p.x, p.y, p.visibility ?? 1]));
+    if (!q.ok) throw new Hint(WHY[q.why]);
+    return { q, mask: big.mask, w, h, many: r.landmarks.length > 1 };
   } finally { r.segmentationMasks?.forEach(m => m.close()); }
 }
-
-$('go').onclick = async () => {
+async function guess(file) {
   if (busy) return;
-  const male = $('sexM').checked, H = parseFloat($('height').value);
-  if (!male && !$('sexF').checked) return say('先选生理性别。', true);
-  if (!(H >= 130 && H <= 220)) return say('身高请填 130 到 220 cm。', true);
-  if (!photos.front || !photos.side) return say(`还差${photos.front ? '侧面' : photos.side ? '正面' : '正面和侧面'}照片。`, true);
-  if (!$('adult').checked) return say('请先勾选年龄和同意那一项。', true);
-  busy = true; $('go').disabled = true; $('bar').hidden = false; $('bar').value = 0;
+  busy = true; $('drop').classList.add('busy'); say('正在看照片…');
   try {
-    await load(); $('bar').hidden = true; say('正在看照片…'); await new Promise(r => setTimeout(r, 50));
-    const f = look(photos.front, 'front'); await new Promise(r => setTimeout(r, 0));
-    const s = look(photos.side, 'side'), p = predict(engine.model, f.feat.x, s.feat.x, male, H);
-    if (!Object.values(p).every(Number.isFinite)) throw new Error('nan');
-    last = { p, f, s, H, male, t: Date.now(), real: null };
-    store.set('me', { male, H }); save(); show(); say('');
+    const [c] = await Promise.all([toCanvas(file), load()]);
+    $('bar').hidden = true; say('正在看照片…'); await new Promise(r => setTimeout(r, 50));
+    last = { ...look(c), t: Date.now(), real: null, male: null, H: null };
+    $('height').value = ''; $('real').value = ''; $('verdict').hidden = true;
+    $('form').hidden = true; $('result').hidden = false; say('');
+    update(); draw(); scrollTo({ top: 0, behavior: 'smooth' });
   } catch (e) {
-    if (!(e instanceof Hint)) console.error(e); say(e instanceof Hint ? e.message : '出错了。检查网络后再试一次；如果在微信里打开，请改用浏览器。', true);
-  } finally { busy = false; $('go').disabled = false; $('bar').hidden = true; }
-};
+    if (!(e instanceof Hint)) console.error(e);
+    say(e instanceof Hint ? e.message : '出错了。检查网络后再试一次；如果在微信里打开，请改用浏览器。', true);
+  } finally { busy = false; $('drop').classList.remove('busy'); $('bar').hidden = true; }
+}
 
 /* ---------- 结果 ---------- */
-function silhouettes(g, x, y, w, h, body, line) {
-  // 两个人影同高并排，标出腰和臀
-  const r = last, gap = w * .06, sc = Math.min(h / r.f.feat.bounds.H, (w - gap) / ((r.f.feat.bounds.right - r.f.feat.bounds.left) + (r.s.feat.bounds.right - r.s.feat.bounds.left) * r.f.feat.bounds.H / r.s.feat.bounds.H));
-  const HH = r.f.feat.bounds.H * sc, parts = [r.f, r.s].map(o => { const b = o.feat.bounds, k = HH / b.H; return { o, b, k, W: (b.right - b.left) * k }; });
-  let px = x + (w - parts[0].W - parts[1].W - gap) / 2; const py = y + (h - HH) / 2;
-  const rgb = [1, 3, 5].map(i => parseInt(body.slice(i, i + 2), 16));
-  for (const q of parts) {
-    const bw = q.b.right - q.b.left, c = document.createElement('canvas'); c.width = bw; c.height = q.b.H;
-    const t = c.getContext('2d'), im = t.createImageData(bw, q.b.H);
-    for (let j = 0; j < q.b.H; j++) for (let i = 0; i < bw; i++) if (q.o.mask[(j + q.b.top) * q.o.w + i + q.b.left]) im.data.set([...rgb, 255], (j * bw + i) * 4);
-    t.putImageData(im, 0, 0); g.drawImage(c, px, py, q.W, HH); px += q.W + gap;
-  }
-  g.strokeStyle = line; g.lineWidth = Math.max(2, w / 220); g.setLineDash([w / 60, w / 90]);
-  for (const k of [.39, .5]) { g.beginPath(); g.moveTo(x, py + HH * k); g.lineTo(x + w, py + HH * k); g.stroke(); }
-  g.setLineDash([]); g.fillStyle = line; g.font = `700 ${Math.round(w / 24)}px -apple-system,"PingFang SC","Noto Sans SC",sans-serif`; g.textAlign = 'right';
-  g.fillText('腰', x + w, py + HH * .39 - w / 80); g.fillText('臀', x + w, py + HH * .5 - w / 80);
+function silhouette(g, x, y, w, h, body, line) {
+  const { q, mask, w: mw } = last, b = q.bounds, bw = b.right - b.left, k = Math.min(w / bw, h / b.H), W = bw * k, H = b.H * k, px = x + (w - W) / 2, py = y + (h - H) / 2;
+  const rgb = [1, 3, 5].map(i => parseInt(body.slice(i, i + 2), 16)), c = document.createElement('canvas'); c.width = bw; c.height = b.H;
+  const t = c.getContext('2d'), im = t.createImageData(bw, b.H);
+  for (let j = 0; j < b.H; j++) for (let i = 0; i < bw; i++) if (mask[(j + b.top) * mw + i + b.left]) im.data.set([...rgb, 255], (j * bw + i) * 4);
+  t.putImageData(im, 0, 0); g.drawImage(c, px, py, W, H);
+  g.strokeStyle = line; g.lineWidth = Math.max(2, h / 200); g.lineCap = 'round';
+  for (const [a, z, yy] of q.lines) { g.beginPath(); g.moveTo(px + (a - b.left) * k, py + (yy - b.top) * k); g.lineTo(px + (z - b.left) * k, py + (yy - b.top) * k); g.stroke(); }
 }
-function show() {
-  const { p, f } = last, lo = Math.round(p.weight * (1 - ERR)), hi = Math.round(p.weight * (1 + ERR));
-  $('result').hidden = false; $('form').hidden = true; $('range').textContent = `大概在 ${lo}–${hi} kg 之间`;
+function draw() {
+  const c = $('shape'), d = devicePixelRatio || 1, w = c.clientWidth, h = w * .95; c.style.height = h + 'px'; c.width = w * d; c.height = h * d;
+  const g = c.getContext('2d'); g.scale(d, d); g.fillStyle = '#12372f'; g.fillRect(0, 0, w, h); silhouette(g, 18, 18, w - 36, h - 36, '#f6b3c2', '#e2382b');
+}
+function update() {
+  const p = last.p = predict(engine.model, last.q, last.male, last.H);
+  $(p.male ? 'sexM' : 'sexF').checked = true;
+  $('range').textContent = `大概在 ${Math.round(p.weight * (1 - p.err))}–${Math.round(p.weight * (1 + p.err))} kg 之间`;
+  $('basis').textContent = last.H ? '已经按你的身高算。' : `先当 ${p.height} cm 算。填身高会准很多。`;
   $('fat').textContent = `约 ${Math.round(p.fat)}%`; $('bmi').textContent = p.bmi.toFixed(1);
   $('waist').textContent = `${Math.round(p.waist)} cm`; $('hip').textContent = `${Math.round(p.hip)} cm`;
-  $('warn').hidden = !f.armsIn; $('warn').textContent = '手臂贴着身体，可能猜重了。张开手臂再拍会更准。';
-  $('real').value = ''; $('verdict').hidden = true;
-  const c = $('shape'), d = devicePixelRatio || 1, w = c.clientWidth, h = w * .95; c.style.height = h + 'px'; c.width = w * d; c.height = h * d;
-  const g = c.getContext('2d'); g.scale(d, d); g.fillStyle = '#12372f'; g.fillRect(0, 0, w, h); silhouettes(g, 18, 18, w - 36, h - 36, '#f6b3c2', '#ffffff');
-  scrollTo({ top: 0, behavior: 'smooth' }); spin(p.weight);
+  const w = [last.many && '照片里不止一个人，只看了最大的那位。', !last.q.full && '没看到全身，误差会大一些。'].filter(Boolean);
+  $('warn').hidden = !w.length; $('warn').textContent = w.join('');
+  if (last.real) $('verdict').textContent = verdict();
+  spin(p.weight); save();
 }
+for (const [id, v] of [['sexF', false], ['sexM', true]]) $(id).addEventListener('change', () => { last.male = v; update(); });
+$('height').addEventListener('input', () => { const v = parseFloat($('height').value), H = v >= 130 && v <= 220 ? v : null; if (H !== last.H) { last.H = H; update(); } });
 function verdict() {
   const v = last.real; if (!v) return '';
   const d = last.p.weight - v, a = Math.abs(d), r = a / v;
@@ -352,11 +281,7 @@ $('real').addEventListener('input', () => {
   const v = parseFloat($('real').value); last.real = v >= 25 && v <= 250 ? v : null;
   $('verdict').hidden = !last.real; $('verdict').textContent = verdict(); save();
 });
-function reset(text) { setPhoto('front', null); setPhoto('side', null); last = null; $('result').hidden = true; $('form').hidden = false;
-  $('range').textContent = text; spin(0); scrollTo({ top: 0, behavior: 'smooth' }); }
-$('redo').onclick = () => reset('站上来吧');
-$('again').onclick = () => { $('adult').checked = false; $('height').value = '';
-  $('sexF').checked = $('sexM').checked = false; reset('下一位，请站上来'); };
+$('again').onclick = () => { last = null; $('result').hidden = true; $('form').hidden = false; $('range').textContent = '下一位，放照片'; spin(0); scrollTo({ top: 0, behavior: 'smooth' }); };
 
 /* ---------- 记录 ---------- */
 function save() {
@@ -375,7 +300,7 @@ function card() {
   const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1440, g = c.getContext('2d'), F = 'ui-rounded,-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif', hide = $('hideKg').checked;
   g.fillStyle = '#f6b3c2'; g.fillRect(0, 0, W, H); g.fillStyle = '#f9c6d1'; for (let i = 0; i < W; i += 90) g.fillRect(i, 0, 4, H); for (let i = 0; i < H; i += 90) g.fillRect(0, i, W, 4);
   g.fillStyle = '#12372f'; g.beginPath(); g.roundRect(60, 190, 960, 800, 48); g.fill(); g.font = `700 76px ${F}`; g.textAlign = 'left'; g.fillText('AI 体重机', 60, 130);
-  silhouettes(g, 110, 235, 860, 710, '#f6b3c2', '#ffffff');
+  silhouette(g, 110, 235, 860, 710, '#f6b3c2', '#e2382b');
   g.fillStyle = '#fff'; g.beginPath(); g.roundRect(60, 1030, 960, 290, 48); g.fill(); g.fillStyle = '#12372f'; g.textAlign = 'center';
   if (hide) { g.font = `700 76px ${F}`; g.fillText('AI 猜了我的体重', W / 2, 1160); g.font = `600 46px ${F}`; g.fillText(last.real ? (Math.abs(last.p.weight / last.real - 1) < .05 ? '居然挺准的' : '差得有点远') : '准不准？不告诉你', W / 2, 1250); }
   else { g.font = `700 130px ${F}`; g.fillText(`${last.p.weight.toFixed(1)} kg`, W / 2, 1170); g.font = `600 44px ${F}`; g.fillText(last.real ? verdict() : `体脂约 ${Math.round(last.p.fat)}%`, W / 2, 1262); }
@@ -388,7 +313,6 @@ $('share').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'ai-scale.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 
-const me = store.get('me', null); if (me) { $(me.male ? 'sexM' : 'sexF').checked = true; $('height').value = me.H; }
 list(); drawDial(0);
 </script>
 </body>

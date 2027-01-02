@@ -1,7 +1,6 @@
-// 轮廓 → 特征 → 体重 / 腰围 / 臀围。与 tools/feat.py 逐行对应，改一边必须改另一边。
-export const N = 64;
+// 一张照片：人体轮廓 + 关节点 → 身体各处宽度 → 体重 / 腰围 / 臀围。训练和网页共用这一份。
 
-// 只保留最大的连通区域（4 邻接），去掉背景杂点
+// 只保留最大的连通区域，去掉背景杂点
 export function largest(mask, w, h) {
   const label = new Int32Array(w * h), stack = [];
   let id = 0, best = 0, bestSize = 0;
@@ -32,64 +31,85 @@ export function bounds(m, w, h) {
   return { top, bottom, left, right, H: bottom - top };
 }
 
-const rowAt = (b, i) => Math.min(b.bottom - 1, b.top + Math.floor((i + 0.5) * b.H / N));
+const T = [.35, .45, .55, .65, .75, .85, .95, 1.05, 1.15];
+const mix = (a, b, t) => a + (b - a) * t;
 
-export function frontFeatures(c, w, h) {
-  const m = c.mask, b = bounds(m, w, h), run = [], tot = [];
-  let sx = 0, n = 0;
-  for (let y = b.top + Math.floor(0.2 * b.H); y < b.top + Math.floor(0.5 * b.H); y++)
-    for (let x = 0; x < w; x++) if (m[y * w + x]) { sx += x; n++; }
-  const cx = Math.floor(sx / n), spans = [];
-  for (let i = 0; i < N; i++) {
-    const o = rowAt(b, i) * w;
-    let t = 0; for (let x = 0; x < w; x++) t += m[o + x];
-    tot.push(t / b.H);
-    if (!m[o + cx]) { run.push(0); spans.push(null); continue; }
-    let a = cx, z = cx;
-    while (a > 0 && m[o + a - 1]) a--;
-    while (z < w - 1 && m[o + z + 1]) z++;
-    run.push((z - a + 1) / b.H); spans.push([a, z]);
-  }
-  return { x: [...run, ...tot, c.area / b.H / b.H], bounds: b, spans };
-}
-
-export function sideFeatures(c, w, h) {
-  const m = c.mask, b = bounds(m, w, h), run = [], tot = [];
-  for (let i = 0; i < N; i++) {
-    const o = rowAt(b, i) * w;
-    let t = 0, r = 0, mx = 0;
-    for (let x = 0; x < w; x++) { if (m[o + x]) { t++; r++; if (r > mx) mx = r; } else r = 0; }
-    run.push(mx / b.H); tot.push(t / b.H);
-  }
-  return { x: [...run, ...tot, c.area / b.H / b.H], bounds: b };
-}
-
-export function predict(model, front, side, male, heightCm) {
-  const h = heightCm / 100;
-  const x = [...front, ...side, male ? 1 : 0, h].map((v, i) => (v - model.mean[i]) / model.scale[i]);
-  const D = x.length, K = 3;
-  const dense = (W, B, v, n) => Array.from({ length: n }, (_, j) => {
-    let s = B[j]; const o = j * v.length;
-    for (let i = 0; i < v.length; i++) s += W[o + i] * v[i];
-    return s;
+// m: 0/1 轮廓；lm: 33 个关节点 [x, y, 可见度]，坐标为 0–1
+// 返回 { ok, why, full, side, L, H, torso, body, lines }
+export function measure(m, w, h, lm) {
+  const P = i => ({ x: lm[i][0] * w, y: lm[i][1] * h, v: lm[i][2] });
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const sh = mid(P(11), P(12)), hp = mid(P(23), P(24)), L = hp.y - sh.y;
+  if (hp.y > h * 1.01) return { ok: false, why: 'crop' };
+  if (L < h * .06 || L < 24) return { ok: false, why: 'small' };
+  if (Math.abs(hp.x - sh.x) > L * .6) return { ok: false, why: 'lying' };
+  const on = (x, y) => x >= 0 && x < w && y >= 0 && y < h && m[y * w + x];
+  // 从 x 出发向两边走，直到离开轮廓
+  const span = (x, y) => {
+    x = Math.round(x); y = Math.round(y);
+    if (!on(x, y)) { let k = 1; const lim = L * .12; while (k < lim && !on(x - k, y) && !on(x + k, y)) k++; if (k >= lim) return null; x = on(x - k, y) ? x - k : x + k; }
+    let a = x, b = x; while (on(a - 1, y)) a--; while (on(b + 1, y)) b++;
+    return [a, b + 1];
+  };
+  const shoulder = Math.abs(P(11).x - P(12).x) / L;
+  const side = Math.min(1, Math.max(0, (.42 - shoulder) / .25)); // 0 = 正面，1 = 侧面
+  const armR = L * .085, lines = [];
+  // 手臂在这一行的位置；贴着身体时用来把手臂切掉
+  const armAt = (s, e, y) => { const a = P(s), b = P(e); return (y - a.y) * (y - b.y) <= 0 && Math.abs(b.y - a.y) > 1 ? mix(a.x, b.x, (y - a.y) / (b.y - a.y)) : null; };
+  const torso = T.map(t => {
+    const y = sh.y + L * t, cx = mix(sh.x, hp.x, Math.min(1, t)), s = span(cx, y);
+    if (!s) return null;
+    let [a, b] = s;
+    if (side < .5) for (const [i, j] of [[11, 13], [13, 15], [15, 19], [12, 14], [14, 16], [16, 20]]) {
+      const x = armAt(i, j, y); if (x === null) continue;
+      if (x < cx - L * .2 && x + armR > a) a = Math.min(cx, x + armR);
+      if (x > cx + L * .2 && x - armR < b) b = Math.max(cx, x - armR);
+    }
+    lines.push([a, b, y]); return (b - a) / L;
   });
-  if (model.ridge.w.length !== D * K) throw new Error('model shape');
-  const r = dense(model.ridge.w, model.ridge.b, x, K), a = [0, 0, 0];
-  for (const q of model.mlp) {
-    const hid = dense(q.w1, q.b1, x, q.b1.length).map(v => Math.max(0, v));
-    dense(q.w2, q.b2, hid, K).forEach((v, i) => { a[i] += v / model.mlp.length; });
+  for (let i = 0; i < T.length; i++) if (torso[i] === null) { // 缺的行用邻近行补
+    const n = [1, -1, 2, -2, 3, -3].map(d => torso[i + d]).find(v => v != null); if (n == null) return { ok: false, why: 'mask' }; torso[i] = n; }
+  const b = bounds(m, w, h), kn = mid(P(25), P(26)), an = mid(P(27), P(28));
+  const standing = kn.y - hp.y > L * .5 && an.y - kn.y > L * .5 && an.y < h * .99 && Math.min(P(27).v, P(28).v) > .3;
+  // 坐着或张开腿时，大腿会混进髋部那几行，按腰上方的宽度限制
+  if (!standing || Math.abs(P(27).x - P(28).x) > L * 1.3) for (let i = 5; i < T.length; i++) torso[i] = Math.min(torso[i], torso[4] * 1.25);
+  const handsUp = Math.min(P(15).y, P(16).y) < P(0).y;
+  let full = standing && !handsUp && b.top > 1 && b.bottom < h - 1 && b.H > L * 2.6 && b.H < L * 5.2, body = null;
+  if (full) {
+    const leg = (i, j, t) => {
+      const y = mix(hp.y, kn.y, 1) && (i === 23 ? mix(hp.y, kn.y, t) : mix(kn.y, an.y, t)), q = [0, 1].map(k => mix(P(i + k).x, P(j + k).x, t)), c = (q[0] + q[1]) / 2;
+      if (side > .5) { const s = span(c, y); return s && (s[1] - s[0]) / b.H; }
+      const r = q.map(x => { const s = span(x, y); return s && (x < c ? Math.min(s[1], c) - s[0] : s[1] - Math.max(s[0], c)) / b.H; }).filter(v => v > 0);
+      return r.length ? r.reduce((u, v) => u + v) / r.length : null;
+    };
+    const legs = [leg(23, 25, .35), leg(23, 25, .7), leg(25, 27, .35)];
+    if (legs.some(v => !(v > 0))) full = false;
+    else body = [...torso.map(v => v * L / b.H), ...legs, shoulder * L / b.H, L / b.H];
   }
-  const y = r.map((v, i) => (v + a[i]) / 2 * model.ys[i] + model.ym[i]);
-  return limit({ bmi: y[0], waist: y[1] * h, hip: y[2] * h }, male, heightCm);
+  return { ok: true, full, side, L, H: b.H, torso: [...torso, shoulder], body, lines, bounds: b };
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const TYPICAL = { m: 168, f: 157 }; // 没填身高时用的假设
 
-// 训练数据之外的极端输入，限制在人体合理范围内
-export function limit(p, male, heightCm) {
-  const h = heightCm / 100, bmi = clamp(p.bmi, 13, 60);
-  const waist = clamp(p.waist, heightCm * 0.33, heightCm * 1.1), hip = clamp(p.hip, heightCm * 0.42, heightCm * 1.1);
-  return { weight: bmi * h * h, bmi, waist, hip, fat: bodyFat(male, heightCm, waist) };
+function run(M, f, male, h) {
+  const z = [...f, male ? 1 : 0, h / 100].map((v, i) => clamp((v - M.mean[i]) / M.scale[i], -4, 4)), x = [...z, ...z.map(v => v * v - 1)];
+  return M.w.map((w, k) => (w.reduce((s, c, i) => s + c * x[i], M.b[k])) * M.ys[k] + M.ym[k]);
+}
+export function maleProb(model, q) {
+  const one = v => { const M = model[v + (q.full ? 'Body' : 'Torso')].sex, f = q.full ? q.body : q.torso;
+    return 1 / (1 + Math.exp(-f.reduce((s, c, i) => s + clamp((c - M.mean[i]) / M.scale[i], -4, 4) * M.w[i], M.b))); };
+  return mix(one('front'), one('side'), q.side);
+}
+
+// male: true / false / null（不知道）；heightCm: 数字或 null
+export function predict(model, q, male, heightCm) {
+  const guessed = male === null; if (guessed) male = maleProb(model, q) >= .5;
+  const H = heightCm ?? (male ? TYPICAL.m : TYPICAL.f), h = H / 100, ext = q.full ? 'Body' : 'Torso', f = q.full ? q.body : q.torso;
+  const a = run(model['front' + ext], f, male, H), s = run(model['side' + ext], f, male, H), y = a.map((v, i) => mix(v, s[i], q.side));
+  const bmi = clamp(y[0], 14, 55), waist = clamp(y[1] * h, H * .33, H * 1.1), hip = clamp(y[2] * h, H * .42, H * 1.1);
+  const er = v => model[v + ext].err[heightCm == null ? 1 : 0];
+  return { weight: bmi * h * h, bmi, waist, hip, fat: bodyFat(male, H, waist), male, height: H, err: mix(er('front'), er('side'), q.side) };
 }
 
 // RFM 相对脂肪量公式，Woolcott & Bergman 2018 (Sci Rep 8:10980)
