@@ -1,0 +1,16 @@
+{
+  "说明": "复制成 config.json 再填。secret 不要给任何人，也不要上传到网上",
+  "port": 8787,
+  "appid": "",
+  "secret": "",
+  "push_secret": "",
+  "admin_key": "",
+  "gifts": [
+    { "name": "仙女棒", "coin": 1,   "do": "心" },
+    { "name": "能力药丸", "coin": 10,  "do": "花" },
+    { "name": "魔法镜", "coin": 19,  "do": "糖" },
+    { "name": "甜甜圈", "coin": 52,  "do": "鸭" },
+    { "name": "能量电池", "coin": 99,  "do": "炮" },
+    { "name": "爱的爆炸", "coin": 199, "do": "车" }
+  ]
+}

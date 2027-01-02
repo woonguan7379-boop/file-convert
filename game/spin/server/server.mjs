@@ -1,0 +1,35 @@
+// 直播服务器：抖音把弹幕、礼物、点赞推到这里，这里再即时转给游戏画面。不需要安装任何套件
+//   启动：node server.mjs      试玩：http://localhost:8787/?live=1&key=这里印出来的钥匙
+import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import {fileURLToPath} from 'node:url';
+const HERE=path.dirname(fileURLToPath(import.meta.url)),WEB=path.resolve(HERE,'..');
+export function sign(h,body,secret){const k=Object.keys(h).filter(v=>v!=='x-signature'&&v!=='content-type').sort();return crypto.createHash('md5').update(k.map(v=>v+'='+h[v]).join('&')+body+secret,'utf8').digest('base64')}
+const same=(a,b)=>{const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'};
+// 抖音的价值单位是分，10 分 = 1 抖币。按单个礼物的价钱找最接近、但不超过的那一档
+export function toGift(gifts,value,num){const c=Math.max(1,Math.round(value/Math.max(1,num)/10));const L=[...gifts].sort((a,b)=>a.coin-b.coin);let r=L[0];for(const g of L)if(c>=g.coin)r=g;return r.do}
+export function make(cfg,fetcher=fetch){
+ const admin=cfg.admin_key||crypto.randomBytes(9).toString('base64url'),psec=cfg.push_secret||'',rooms=new Map(),keys=new Map(),seen=new Map();let tok=null;
+ const room=id=>{if(!rooms.has(id))rooms.set(id,{subs:new Set(),n:0});return rooms.get(id)};const send=(id,o)=>{const r=room(id);r.n++;const d='data: '+JSON.stringify(o)+'\n\n';for(const s of r.subs)s.write(d)};
+ keys.set(admin,'local');
+ const access=async()=>{if(tok&&tok.t>Date.now())return tok.v;const r=await(await fetcher('https://developer.toutiao.com/api/apps/v2/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({appid:cfg.appid,secret:cfg.secret,grant_type:'client_credential'})})).json();const v=r&&r.data&&r.data.access_token;if(!v)throw Error('拿不到抖音通行证：'+(r&&(r.err_tips||r.err_no)));tok={v,t:Date.now()+(r.data.expires_in-600)*1000};return v};
+ // 直播伴侣打开玩法时会给一个 token，用它换直播间号码，再请抖音开始推送
+ const enter=async token=>{const t=await access(),i=await(await fetcher('https://webcast.bytedance.com/api/webcastmate/info',{method:'POST',headers:{'content-type':'application/json','x-token':t},body:JSON.stringify({token})})).text();
+  // 直播间号码很长，直接转数字会丢位数，先改成文字
+  const d=JSON.parse(i.replace(/("room_id"\s*:\s*)(\d{15,})/g,'$1"$2"')),f=d&&d.data&&d.data.info;if(!f||!f.room_id)throw Error('抖音没有回直播间号码');const id=String(f.room_id),ok={};
+  for(const m of['live_comment','live_gift','live_like']){const r=await(await fetcher('https://webcast.bytedance.com/api/live_data/task/start',{method:'POST',headers:{'content-type':'application/json','access-token':t},body:JSON.stringify({roomid:id,appid:cfg.appid,msg_type:m})})).json().catch(()=>({}));ok[m]=(r.err_no||0)===0}
+  const key=crypto.randomBytes(18).toString('base64url');keys.set(key,id);return{key,name:f.nick_name||'',ok}};
+ const push=(id,type,L)=>{for(const m of L){if(!m||m.test===true&&!cfg.accept_test)continue;if(m.msg_id){if(seen.has(m.msg_id))continue;seen.set(m.msg_id,1);if(seen.size>20000)for(const k of[...seen.keys()].slice(0,5000))seen.delete(k)}
+   const u={id:String(m.sec_openid||''),name:String(m.nickname||'观众').slice(0,24),av:String(m.avatar_url||'')};if(!u.id)continue;
+   if(type==='live_comment')send(id,{k:'chat',u,s:String(m.content||'').slice(0,60)});else if(type==='live_gift')send(id,{k:'gift',u,g:toGift(cfg.gifts,+m.gift_value||10,+m.gift_num||1),n:Math.min(99,+m.gift_num||1)});else if(type==='live_like')send(id,{k:'like',u,n:Math.min(99,+m.like_num||1)})}};
+ const body=q=>new Promise((ok,no)=>{let b=[],n=0;q.on('data',c=>{n+=c.length;if(n>1e6){no(Error('太大'));q.destroy()}else b.push(c)});q.on('end',()=>ok(Buffer.concat(b).toString('utf8')));q.on('error',no)});
+ const srv=http.createServer(async(q,a)=>{const J=(c,o)=>{a.writeHead(c,{'content-type':'application/json; charset=utf-8'});a.end(JSON.stringify(o))};try{const u=new URL(q.url,'http://x'),p=u.pathname;
+  if(q.method==='POST'&&p==='/dy/push'){const b=await body(q),h={};for(const k of['x-nonce-str','x-timestamp','x-roomid','x-msg-type'])if(q.headers[k]!==undefined)h[k]=q.headers[k];if(!psec||!same(sign(h,b,psec),q.headers['x-signature']))return J(401,{err:'签名不对'});J(200,{err_no:0});let L;try{L=JSON.parse(b)}catch{return}push(String(h['x-roomid']||''),h['x-msg-type'],Array.isArray(L)?L:[L]);return}
+  if(q.method==='POST'&&p==='/api/enter'){if(!cfg.appid||!cfg.secret)return J(400,{err:'还没填 appid 和 secret'});const{token}=JSON.parse(await body(q));return J(200,await enter(String(token||'')))}
+  if(q.method==='POST'&&p==='/api/test'){if(!same(q.headers['x-key'],admin))return J(401,{err:'钥匙不对'});const o=JSON.parse(await body(q));push(String(o.room||'local'),o.type,o.list||[]);return J(200,{ok:1})}
+  if(p==='/api/events'){const id=keys.get(u.searchParams.get('key')||'');if(!id)return J(401,{err:'钥匙不对'});a.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store','x-accel-buffering':'no'});a.write('data: '+JSON.stringify({k:'hi',gifts:cfg.gifts})+'\n\n');const r=room(id);r.subs.add(a);const t=setInterval(()=>a.write(': .\n\n'),15000);q.on('close',()=>{clearInterval(t);r.subs.delete(a)});return}
+  // 头像从这里转一手，画面才能用。只准抖音自己的图片网址
+  if(p==='/avatar'){const s=new URL(u.searchParams.get('u'));if(s.protocol!=='https:'||!/(^|\.)(douyinpic\.com|byteimg\.com)$/.test(s.hostname))return J(400,{err:'网址不行'});const r=await fetcher(s.href,{redirect:'error',signal:AbortSignal.timeout(5000)}),t=r.headers.get('content-type')||'';if(!r.ok||!/^image\/(jpeg|png|webp|gif)/.test(t))return J(404,{});const d=Buffer.from(await r.arrayBuffer());if(d.length>2e6)return J(404,{});a.writeHead(200,{'content-type':t,'cache-control':'max-age=3600','x-content-type-options':'nosniff'});return a.end(d)}
+  if(q.method!=='GET')return J(404,{});
+  const f=path.resolve(WEB,'.'+(p==='/'?'/index.html':decodeURIComponent(p)));if(!(f===path.join(WEB,'index.html')||f.startsWith(path.join(WEB,'js')+path.sep))||!fs.existsSync(f)||!fs.statSync(f).isFile())return J(404,{});a.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream','cache-control':'no-cache'});fs.createReadStream(f).pipe(a)}catch(e){if(!a.headersSent)J(500,{err:String(e.message||e)});else a.end()}});
+ return{srv,admin}}
+if(process.argv[1]===fileURLToPath(import.meta.url)){const f=path.join(HERE,'config.json'),c={...JSON.parse(fs.readFileSync(path.join(HERE,'config.example.json'),'utf8')),...(fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{})};if(process.env.DY_APPID)c.appid=process.env.DY_APPID;if(process.env.DY_SECRET)c.secret=process.env.DY_SECRET;if(process.env.DY_PUSH_SECRET)c.push_secret=process.env.DY_PUSH_SECRET;if(process.env.ADMIN_KEY)c.admin_key=process.env.ADMIN_KEY;const{srv,admin}=make(c),pt=+process.env.PORT||c.port||8787;srv.listen(pt,()=>{console.log('游戏画面： http://localhost:'+pt+'/?live=1&key='+admin);console.log('抖音推送地址填： https://你的网址/dy/push');if(!c.appid)console.log('（还没填抖音 appid，现在只能试玩和测试）')})}
