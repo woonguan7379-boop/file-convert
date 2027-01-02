@@ -1,0 +1,75 @@
+import * as T from 'three';
+import {TYPES,KEYS,GIFTS,DT} from './sim.js';
+import {Show} from './show.js';
+import {FakeRoom} from './room.js';
+import {makeView,SEAT} from './view.js';
+import {snd} from './sound.js';
+const $=i=>document.getElementById(i),el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!==undefined)e.textContent=s;return e};
+const ME={id:'me',name:'我',me:1};let low=matchMedia('(pointer:coarse)').matches,Q=Math.min(devicePixelRatio||1,low?2:2);
+// 广播：重要的话多留一会儿
+let sayT=0;const say=s=>{$('say').textContent=s;$('say').classList.remove('in');void $('say').offsetWidth;$('say').classList.add('in');sayT=3.2};
+const show=new Show(say),view=makeView($('c'),low);
+const chat=(u,s,g)=>{const d=el('p',u.me?'me':'');d.append(el('b','',u.name),el('span',g?'g':'',g?'送出 '+GIFTS[g].n:s));$('chat').append(d);while($('chat').children.length>9)$('chat').firstChild.remove()};
+const on={chat:(u,s)=>{chat(u,s);show.chat(u,s)},gift:(u,g)=>{chat(u,'',g);show.gift(u,g)},like:u=>show.like(u)};
+const room=new FakeRoom(on,show);
+// 礼物图案
+const IC={心:'<path d="M12 21C4 15 2 11 2 7.6A5 5 0 0 1 12 6a5 5 0 0 1 10 1.6C22 11 20 15 12 21z" fill="#ff4d7d"/>',花:'<path d="M12 12v10" stroke="#4fae5b" stroke-width="2.4"/><path d="M12 17c4 0 5-2 6-4-4 0-6 1-6 4z" fill="#4fae5b"/><circle cx="12" cy="7.5" r="6" fill="#e3203c"/><path d="M8 7c2 3 6 3 8 0M12 3c-3 3 3 5 0 8" stroke="#8d0c22" stroke-width="1.5" fill="none"/>',糖:'<path d="M12 13v9" stroke="#f5ead8" stroke-width="2.2"/><circle cx="12" cy="8" r="7" fill="#ff7fb5"/><path d="M12 8a2 2 0 0 1 3 2c0 3-6 3-6-2 0-5 8-5 8.5 0" stroke="#fff" stroke-width="1.8" fill="none"/>',鸭:'<path d="M3 14c0 5 4 7 9 7s9-3 9-8c-3 1-5 1-7-1a6 6 0 1 0-9 0c-1 0-2 1-2 2z" fill="#ffcf33"/><circle cx="10" cy="7" r="1.1" fill="#3b2300"/><path d="M13 8h5l-4 2.6z" fill="#ff7a1a"/>',炮:'<path d="M3 21l5-12 7 7z" fill="#ffb02e"/><path d="M5 16l3 3M7 12l5 5" stroke="#d1471f" stroke-width="1.6"/><path d="M14 9c1-3 0-4 2-6M16 11c3-2 4 0 6-2" stroke="#6fd6ff" stroke-width="1.8" fill="none"/><circle cx="20" cy="4" r="1.5" fill="#ff5b8a"/><circle cx="11" cy="4" r="1.3" fill="#8ee04e"/>',车:'<path d="M1 16c0-3 2-4 5-4l4-4h6l3 4c3 0 4 1 4 4v1H1z" fill="#e5252a"/><path d="M8 12l3-2.5h4L17 12z" fill="#bfe9ff"/><circle cx="6.5" cy="17.5" r="2.7" fill="#191512"/><circle cx="18" cy="17.5" r="2.7" fill="#191512"/>'};
+$('gifts').innerHTML=Object.keys(GIFTS).map(k=>`<button data-g="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg><b>${GIFTS[k].n}</b><span>${GIFTS[k].d}</span></button>`).join('');
+$('types').innerHTML=KEYS.map(k=>`<button data-t="${k}" style="--c:${TYPES[k].css}"><b>${k}</b><span>${TYPES[k].role}</span><i>${TYPES[k].tip}</i></button>`).join('');
+// 点画面就等于帮自己发弹幕，方便试玩
+$('gifts').onclick=e=>{const b=e.target.closest('button');if(b){snd.unlock();on.gift(ME,b.dataset.g)}};
+$('types').onclick=e=>{const b=e.target.closest('button');if(b){snd.unlock();on.chat(ME,b.dataset.t)}};
+$('cmds').onclick=e=>{const b=e.target.closest('button');if(b){snd.unlock();on.chat(ME,b.dataset.s)}};
+$('join').onclick=()=>{snd.unlock();on.chat(ME,'1')};
+$('snd').onclick=()=>{if(!snd.ready){snd.unlock();snd.set(1)}else snd.set(snd.on?0:1);setTimeout(bt,120)};$('fake').onclick=()=>{room.run=room.run?0:1;bt()};
+const bt=()=>{$('snd').textContent=snd.ready&&snd.on?'声音 开':'声音 关';$('fake').textContent=room.run?'假观众 开':'假观众 关'};bt();addEventListener('pointerdown',()=>{snd.unlock();setTimeout(bt,150)});
+// 名牌
+const tags=Array.from({length:8},(_,i)=>{const t=el('button','tag');t.style.setProperty('--c',SEAT[i]);t.innerHTML='<em></em><b></b><u></u><i><s></s></i>';t.onclick=()=>{snd.unlock();on.chat(ME,'冲'+(i+1))};$('tags').append(t);return{t,n:t.children[0],b:t.children[1],s:t.querySelector('s'),u:t.children[2]}});
+const pops=[];const pop=(i,s,c)=>{const d=el('div','pop',s);if(c)d.style.color=c;$('tags').append(d);pops.push({d,i,t:1.1,y:0})};
+const banner=(a,b,c)=>{const n=$('ban');n.innerHTML='';n.style.setProperty('--c',c);n.append(el('b','',a),el('span','',b));n.classList.remove('in');void n.offsetWidth;n.classList.add('in')};
+let W=0,H=0;function size(){const vw=innerWidth,vh=innerHeight;H=vh;W=Math.min(vw,Math.round(vh*.5625));const s=$('stage');s.style.width=W+'px';s.style.height=H+'px';document.documentElement.style.fontSize=W/54+'px';const u=W/54,bot=$('bottom').offsetHeight||38*u;view.size(W,H,[20.5*u/H,1-bot/H],Q)}addEventListener('resize',size);
+const hx=s=>parseInt(s.slice(1),16),F=view.st;
+function react(e){const q=e.q;switch(e.k){
+ case'seat':{const i=show.seat.indexOf(e.u);if(i<0)break;const t=view.add(e.u,i);F.focus=t;F.ft=2.2;snd.tone(330+i*45,.25,.14,'triangle');break}
+ case'pick':{const i=show.seat.indexOf(e.u);if(i<0)break;const o=view.tops[i];if(o){view.sc.remove(o);o.userData.kill()}const t=view.add(e.u,i);t.userData.drop=.5;F.focus=t;F.ft=2.2;break}
+ case'count':show.seat.forEach((u,i)=>{if(!view.tops[i])view.add(u,i)});F.focus=null;cd=4;break;
+ case'go':$('cd').textContent='';banner('开打','最后还在转的人赢','#ffd98a');snd.go();F.shake=.8;for(const p of show.sim.p)view.ringFx(p.x,p.z,SEAT[p.i],1.4);break;
+ case'hit':{const k=Math.min(1,e.v/11);view.spark(e.x,-.12,e.z,5+k*26|0,e.big?0xffe2a0:0xffb45a,2+k*6);view.flash(e.x,e.z,0xffc070,4+16*k);if(e.big){view.ringFx(e.x,e.z,0xffd9a0,1.5,.3);F.shake=Math.max(F.shake,k*.9)}snd.hit(e.v);break}
+ case'rim':view.spark(e.x,-.1,e.z,8,0xff8a4a,3);snd.rim(e.v);break;
+ case'dash':snd.dash();break;
+ case'guard':snd.guard();view.ringFx(q.x,q.z,0x6fe8ff,1.3);pop(q.i,'开盾','#9ff1ff');break;
+ case'pop':snd.pop();view.ringFx(q.x,q.z,0xffd27a,1.5);view.spark(q.x,0,q.z,16,0xffe7b0,3);pop(q.i,'挡住','#ffe7b0');break;
+ case'ult':snd.ult();banner(q.T.ult,`${q.i+1}号 ${q.name}`,q.T.css);view.ringFx(q.x,q.z,q.T.col,2.4,.6);view.flash(q.x,q.z,q.T.col,26);break;
+ case'bolt':view.spark(q.x,0,q.z,16,0x6f9dff,4);view.flash(q.x,q.z,0x5f8fff,22);snd.tone(1900,.14,.12,'sawtooth',300);break;
+ case'slam':case'boom':{const c=e.k==='boom'?0xff7a25:0x66e6a0;snd.boom();F.shake=1.5;view.ringFx(q.x,q.z,c,3.2,.55);view.ringFx(q.x,q.z,0xffffff,2.1,.35);view.spark(q.x,-.1,q.z,70,c,8,6);view.flash(q.x,q.z,c,48);break}
+ case'thorn':view.spark(q.x,0,q.z,10,0xb060ff,4);break;
+ case'gift':{const c={心:'#ff8fb0',花:'#ff7f92',糖:'#ffb6d8',鸭:'#ffe06a',炮:'#9fe3ff',车:'#ffd27a'}[e.g];pop(q.i,GIFTS[e.g].d,c);snd.gift();view.ringFx(q.x,q.z,hx(c),1.8,.6);view.spark(q.x,.1,q.z,e.g==='车'?60:22,hx(c),3,7);if(e.g==='车')banner('金身',`${q.i+1}号 ${q.name}`,'#ffd27a');break}
+ case'die':snd.out();if(e.why==='out'){view.spark(q.x,-.3,q.z,34,0xff6a3a,4,6);F.shake=Math.max(F.shake,.9)}else view.ringFx(q.x,q.z,0x999999,1.4);if(show.sim.live().length===1||e.why==='out'&&show.sim.live().length<4){F.mid=new T.Vector3(q.x,0,q.z);show.slow=.55}break;
+ case'wall':snd.wall();F.shake=1;break;
+ case'win':snd.win();break;
+ case'find':{const t=tags[q.i].t;t.classList.remove('find');void t.offsetWidth;t.classList.add('find');view.ringFx(q.x,q.z,SEAT[q.i],2.2,.9);break}
+ case'cheer':if(!e.q)snd.gift();break;
+ case'new':view.clear();F.focus=null;podium(0);break}}
+let cd=0;
+function podium(v){const p=$('pod');p.hidden=!v;if(!v)return;const L=show.last,w=L[0].q;$('pn').textContent=w.name;$('pt').textContent=`${w.i+1}号　${w.type}　打掉 ${w.ko} 个`;$('pl').innerHTML='';L.slice(0,3).forEach((r,i)=>{const d=el('p');d.append(el('em','',['冠','亚','季'][i]),el('b','',r.q.name),el('span','',r.a?`+${r.a} 经验${r.up?'　升级！':''}`:'陪练'));$('pl').append(d)})}
+const v3=new T.Vector3();let hud=0,lastPh='';
+function ui(dt){hud-=dt;const s=show.sim,P=show.ph,fi=P==='fight'||P==='count';
+ if(P!==lastPh){lastPh=P;$('stage').dataset.ph=P;if(P==='win'){podium(1);const i=s.over.i;setTimeout(()=>{if(show.ph==='win')F.focus=view.tops[i]},900)}}
+ if(P==='count'){const n=Math.ceil(show.t);if(n!==cd&&n<=3){cd=n;$('cd').textContent=n;$('cd').classList.remove('in');void $('cd').offsetWidth;$('cd').classList.add('in');snd.tick()}}
+ if(hud<=0){hud=.1;$('qn').textContent=show.q.length;$('no').textContent=`第 ${show.no} 局`;const t=P==='fight'?60-s.t:P==='count'?60:show.t,m=Math.max(0,Math.ceil(t));$('tm').textContent=m;$('tm').classList.toggle('hot',P==='fight'&&m<=20);
+  $('st').textContent=P==='sign'?`已上场 ${show.seat.length} / 8`:P==='win'?'下一局倒数':`还剩 ${s.live().length} 人`;$('ph').textContent=P==='sign'?'正在报名':P==='count'?'准备':P==='fight'?(s.t<14?'撞停，或撞下台':s.t<40?'围墙正在落下':'没有围墙了'):'冠军出炉';
+  const tp=show.top();$('rank').textContent=tp.length?'胜场榜　'+tp.map(r=>`${r.n} ${r.w}`).join('　'):'胜场榜　还没有人赢过，你来当第一个';
+  const me=show.find('me');$('join').classList.toggle('done',!!me||show.seat.some(v=>v.id==='me')||show.q.some(v=>v.id==='me'));for(const b of $('cmds').children)b.disabled=!(P==='fight'&&me&&me.alive)&&b.dataset.s!=='找我';if(me&&me.alive){const L=s.live().filter(q=>q!==me);$('c1').textContent='冲'+(L[0]?L[0].i+1:'');$('cmds').children[0].dataset.s='冲'+(L[0]?L[0].i+1:'');$('cu').style.width=me.en+'%';$('c2').textContent='撞 '+(L[0]?L[0].i+1:'')+' 号'}else{$('c2').textContent='撞 3 号';$('c1').textContent='冲3';$('cu').style.width='0'}
+  for(const b of $('types').children)b.classList.toggle('on',show.pick.me===b.dataset.t)}
+ const pos=[];tags.forEach((g,i)=>{const t=view.tops[i],q=s&&P!=='sign'?s.p[i]:null,vis=t&&t.visible&&P!=='win'&&(!q||q.alive)&&!(t.userData.drop>.3);g.t.hidden=!vis;if(!vis)return;const u=t.userData.u,[x,y]=view.proj(t,.5,v3);pos.push({g,x,y:y-W*.012,i});if(g.nm!==u.name+u.type){g.nm=u.name+u.type;g.n.textContent=i+1;g.b.textContent=[...u.name].slice(0,4).join('');g.u.textContent=u.type;g.t.classList.toggle('me',u.id==='me')}if(q){g.s.style.width=Math.max(0,q.spin)+'%';g.t.classList.toggle('low',q.spin<20);g.t.classList.toggle('ult',q.en>=100)}else g.s.style.width='100%'});
+ // 名牌不要叠在一起
+ pos.sort((a,b)=>a.y-b.y);const tw=W*.16,th=W*.048;for(let k=0;k<3;k++)for(let i=0;i<pos.length;i++)for(let j=i+1;j<pos.length;j++){const a=pos[i],b=pos[j];if(Math.abs(a.x-b.x)<tw&&Math.abs(a.y-b.y)<th){const o=(th-Math.abs(a.y-b.y))/2;a.y-=o;b.y+=o}}
+ for(const p of pos){const g=p.g,x=Math.max(W*.1,Math.min(W*.9,p.x));g.x=g.x===undefined||Math.abs(g.x-x)>W*.2?x:g.x+(x-g.x)*.5;g.y=g.y===undefined||Math.abs(g.y-p.y)>W*.2?p.y:g.y+(p.y-g.y)*.35;g.t.style.transform=`translate(${g.x}px,${g.y}px) translate(-50%,-100%)`}
+ for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.t-=dt;if(p.t<=0||!view.tops[p.i]){p.d.remove();pops.splice(i,1);continue}const[x,y]=view.proj(view.tops[p.i],.2,v3);p.d.style.transform=`translate(${x}px,${y-(1.1-p.t)*W*.09}px) translate(-50%,-50%)`;p.d.style.opacity=Math.min(1,p.t*2.5)}
+ if(F.focus&&P==='sign'&&(F.ft-=dt)<=0)F.focus=null}
+let lt=performance.now(),acc=0,time=0,avg=16,bad=0,good=0;
+function frame(dt){time+=dt;let k=1;if(show.slow>0){show.slow-=dt;k=.28}acc+=dt*k;room.tick(dt);let n=0;while(acc>=DT&&n++<5){show.tick();acc-=DT;for(const e of show.ev.splice(0))react(e)}if(n>=5)acc=0;view.draw(dt,show,time);ui(dt);snd.hum(show.ph==='fight'?show.sim.live().length/8:0)}
+// 变慢就先降一点清晰度，顺了会自己升回来
+function pace(ms){avg=avg*.97+ms*.03;if(avg>24){if(++bad>90&&Q>1){Q=Math.max(1,Q-.25);size();bad=0;good=0}}else{bad=0;if(avg<17.5&&++good>900&&Q<Math.min(devicePixelRatio,2)){Q=Math.min(2,Q+.25);size();good=0}}}
+function loop(n){requestAnimationFrame(loop);const ms=Math.min(100,n-lt);lt=n;pace(ms);frame(ms/1000)}
+size();say('发 1 就能上场，不用花钱');Promise.race([document.fonts.load('900 20px "Noto Sans SC"','阿明我'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{size();$('load').remove();window.zt={show,view,room,on,frame,ME,size,setQ:q=>{Q=q;size()}};if(!window.__stop)requestAnimationFrame(n=>{lt=n;loop(n)})});
